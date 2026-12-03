@@ -15,7 +15,7 @@
     "vue",
     "jquery"
   ],
-  "homepage": "https://mobiscroll.com/",
+  "homepage": "https://mobiscroll.com/docs/tooling/cli",
   "license": "Apache-2.0",
   "main": "index.js",
   "author": {

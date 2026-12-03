@@ -3,7 +3,7 @@
 // command (flags + description), so a new option shows up in the help without touching this file.
 // Only builds strings: no output, no side effects.
 
-const docsUrl = 'https://mobiscroll.com/docs/react/core-concepts/cli';
+const docsUrl = 'https://mobiscroll.com/docs/tooling/cli';
 // The commands are registered with optional arguments ([types]) so a missing one gets a friendly message;
 // the help shows what they need
 const usages = { config: 'config <type>', start: 'start <type> <name>' };
