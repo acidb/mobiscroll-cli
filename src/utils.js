@@ -821,6 +821,84 @@ function getScssLoadStatement(packageJson, stylesheetPath, currDir) {
   return `${getSassLoader(packageJson, currDir).syntax} "${stylesheetPath}";`;
 }
 
+// Folders a project scan never enters: dependencies, git, build output and caches
+const SCAN_SKIP_DIRS = new Set([
+  'node_modules',
+  '.git',
+  'dist',
+  'build',
+  'out',
+  'www',
+  'coverage',
+  '.angular',
+  '.next',
+  '.nuxt',
+  '.output',
+  '.svelte-kit',
+]);
+const SCAN_MAX_DEPTH = 6;
+const SCAN_MAX_FILES = 3000;
+
+/**
+ * The first file in the project (relative to currDir, with forward slashes) that matches, or null.
+ * Skips node_modules, .git and the build folders, at most 6 levels deep and 3000 candidate files.
+ * @param {string} currDir
+ * @param {{ candidate: (name: string) => boolean, match?: (fullPath: string) => boolean, skipDir?: (name: string) => boolean }} options
+ *   candidate: which file names count (and are counted); match: a further check (the default: any candidate);
+ *   skipDir: more folders to leave out
+ */
+function findProjectFile(currDir, options) {
+  const match = options.match || (() => true);
+  const skipDir = options.skipDir || (() => false);
+  let seen = 0;
+
+  function walk(dir, depth) {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch (e) {
+      return null;
+    }
+    for (const entry of entries) {
+      if (seen >= SCAN_MAX_FILES) {
+        return null;
+      }
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (depth < SCAN_MAX_DEPTH && !SCAN_SKIP_DIRS.has(entry.name) && !skipDir(entry.name)) {
+          const found = walk(full, depth + 1);
+          if (found) {
+            return found;
+          }
+        }
+      } else if (entry.isFile() && options.candidate(entry.name)) {
+        seen++;
+        if (match(full)) {
+          return path.relative(currDir, full).split(path.sep).join('/');
+        }
+      }
+    }
+    return null;
+  }
+
+  return walk(currDir, 0);
+}
+
+/**
+ * Mobiscroll from a download in the project, or null: a mobiscroll.*.min.js file (the download packages' bundles,
+ * e.g. src/lib/mobiscroll/js/mobiscroll.react.min.js), or an @mobiscroll package from a local file (what --no-npm
+ * installs). The npm package's own copies are in node_modules, which is never scanned.
+ * @returns {string|null} the file found, or 'package.json (@mobiscroll/x: file:...)'
+ */
+function findDownloadedMobiscroll(currDir, packageJson) {
+  const deps = Object.assign({}, packageJson && packageJson.devDependencies, packageJson && packageJson.dependencies);
+  const local = Object.keys(deps).find((name) => name.indexOf('@mobiscroll/') === 0 && /^file:|\.tgz$/.test(String(deps[name])));
+  if (local) {
+    return `package.json (${local}: ${deps[local]})`;
+  }
+  return findProjectFile(currDir, { candidate: (name) => /^mobiscroll\.[\w.-]+\.min\.js$/i.test(name) });
+}
+
 function findMonorepoRoot(currDir) {
   const maxLevels = 5;
   let currentDir = currDir || process.cwd();
@@ -1289,4 +1367,6 @@ module.exports = {
   getSassLoader,
   getScssLoadStatement,
   findMonorepoRoot,
+  findProjectFile,
+  findDownloadedMobiscroll,
 };

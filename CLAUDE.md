@@ -57,6 +57,7 @@ mobiscroll-cli/
         ├── test-web-login.js         # Browser sign-in, --no-wait, token reading, logout cancel
         ├── test-help.js              # Every --help screen lists every option and the agent example
         ├── test-stylesheet.js        # React/Vue/Next/Nuxt/JS temp projects: where the stylesheet goes
+        ├── test-download.js          # A download in the project: config installs nothing from npm
         ├── test-next-steps.js        # The next-steps block that ends config (done, left, use, docs, examples)
         └── test-ai-setup.js          # AI setup: editor MCP configs, the AGENTS.md note, mobiscroll ai-setup
 ```
@@ -84,6 +85,7 @@ node tests/integration/test-help.js
 node tests/integration/test-stylesheet.js
 node tests/integration/test-next-steps.js
 node tests/integration/test-ai-setup.js
+node tests/integration/test-download.js
 
 # The registry is the `mbscNpmUrl` const at the top of src/utils.js.
 # To test against another registry (dev, or http://localhost:8081), change it there;
@@ -114,6 +116,8 @@ Before publishing: bump the version in `package.json` and update `CHANGELOG.md`.
 | `run(cmd, silent, returnOutput, ignoreError)`                | Wraps `child_process.exec` as a Promise                         |
 | `installMobiscroll(settings, callback)`                      | Builds the full install command string, runs it                 |
 | `checkMbscNpmLogin(...)`                                     | Signs in (browser, or `--password`) if needed, then checks the licence on the registry (Mobiscroll API as fallback) |
+| `findDownloadedMobiscroll(dir, packageJson)`                | A `mobiscroll.*.min.js` file or a `file:` @mobiscroll dependency; `config` then installs nothing from npm |
+| `findProjectFile(dir, options)`                              | The project scan (skips node_modules and build folders); also used by the stylesheet check |
 | `findMonorepoRoot(dir)`                                      | Traverses up to 5 levels looking for workspace root             |
 | `testPnpm(dir)` / `testYarn(dir)`                            | Detects package manager from lock files                         |
 | `getMainAngularVersion(packageJson)`                         | Returns major Angular version from dependencies                 |
@@ -200,9 +204,10 @@ node tests/integration/test-help.js
 node tests/integration/test-stylesheet.js
 node tests/integration/test-next-steps.js
 node tests/integration/test-ai-setup.js
+node tests/integration/test-download.js
 ```
 
-`test-web-login.js` covers the browser sign-in, the token reading, the licence check and the trial status; `test-help.js` the `--help` screens; `test-stylesheet.js` the React/Vue stylesheet (temp projects, real files); `test-next-steps.js` the block that ends `config`; `test-ai-setup.js` the AI setup. When changing install command logic, expand the test matrix to cover the new cases.
+`test-web-login.js` covers the browser sign-in, the token reading, the licence check and the trial status; `test-help.js` the `--help` screens; `test-stylesheet.js` the React/Vue stylesheet (temp projects, real files); `test-next-steps.js` the block that ends `config`; `test-ai-setup.js` the AI setup; `test-download.js` a project with Mobiscroll from a download. When changing install command logic, expand the test matrix to cover the new cases.
 
 ---
 

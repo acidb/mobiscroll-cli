@@ -17,9 +17,6 @@ const utils = require('./utils.js');
 const helperMessages = require('./helperMessages.js');
 
 const SCAN_EXTENSIONS = new Set(['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.vue', '.css', '.scss', '.sass', '.html']);
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'coverage', '.next', '.nuxt', '.output', '.svelte-kit']);
-const MAX_DEPTH = 6;
-const MAX_FILES = 3000;
 
 // A Mobiscroll stylesheet referenced from code: import / require / @import / @use / href / a css: [...] array
 const STYLESHEET_RE =
@@ -34,44 +31,19 @@ const ENTRY_EXTENSIONS = {
  * The first project file (relative to currDir) that references a Mobiscroll stylesheet, or null.
  */
 function findStylesheet(currDir) {
-  let seen = 0;
-
-  function walk(dir, depth) {
-    let entries;
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch (e) {
-      return null;
-    }
-    for (const entry of entries) {
-      if (seen >= MAX_FILES) {
-        return null;
+  return utils.findProjectFile(currDir, {
+    // folders named mobiscroll* hold copied Mobiscroll files (--no-npm: src/lib/mobiscroll, mobiscroll-package)
+    skipDir: (name) => /^mobiscroll/i.test(name),
+    // minified bundles (such as the --no-npm copy in src/lib/mobiscroll) are skipped: they import nothing
+    candidate: (name) => SCAN_EXTENSIONS.has(path.extname(name)) && !/\.min\.(js|css)$/.test(name),
+    match: (full) => {
+      try {
+        return STYLESHEET_RE.test(fs.readFileSync(full, 'utf8'));
+      } catch (e) {
+        return false; // unreadable: not ours to judge
       }
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        // folders named mobiscroll* hold copied Mobiscroll files (--no-npm: src/lib/mobiscroll, mobiscroll-package)
-        if (depth < MAX_DEPTH && !SKIP_DIRS.has(entry.name) && !/^mobiscroll/i.test(entry.name)) {
-          const found = walk(full, depth + 1);
-          if (found) {
-            return found;
-          }
-        }
-      } else if (entry.isFile() && SCAN_EXTENSIONS.has(path.extname(entry.name)) && !/\.min\.(js|css)$/.test(entry.name)) {
-        // minified bundles (such as the --no-npm copy in src/lib/mobiscroll) are skipped: they import nothing
-        seen++;
-        try {
-          if (STYLESHEET_RE.test(fs.readFileSync(full, 'utf8'))) {
-            return path.relative(currDir, full).split(path.sep).join('/');
-          }
-        } catch (e) {
-          // unreadable: not ours to judge
-        }
-      }
-    }
-    return null;
-  }
-
-  return walk(currDir, 0);
+    },
+  });
 }
 
 /**

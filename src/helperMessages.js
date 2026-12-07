@@ -43,14 +43,23 @@ function nextSteps(info) {
   const done = [];
   const left = [];
 
-  if (info.isNpmSource === false) {
+  if (info.download) {
+    // a download in the project: config installed nothing (no package, no stylesheet, no project changes)
+    done.push(`found Mobiscroll from a download (${info.download}), installed nothing from npm`);
+    left.push('to switch to npm: remove the downloaded Mobiscroll files, then run mobiscroll config ' + fw + ' again');
+    if (info.download.indexOf('package.json') !== 0) {
+      left.push('to keep the download as a local package: mobiscroll config ' + fw + ' --no-npm');
+    }
+  } else if (info.isNpmSource === false) {
     done.push('configured the downloaded Mobiscroll package');
   } else {
     done.push(`installed ${pkg}${info.version ? '@' + info.version : ''}${info.isLite ? '' : info.useTrial ? ' (trial)' : ' (licensed)'}`);
   }
 
   const style = info.stylesheet;
-  if (!style) {
+  if (info.download) {
+    // nothing configured
+  } else if (!style) {
     done.push(info.manualSetup ? '' : 'configured the project');
   } else if (style.status === 'added') {
     done.push(`stylesheet added to ${style.file}`);
@@ -86,7 +95,7 @@ function nextSteps(info) {
   if (aiRow) {
     rows.push(['AI setup:', aiRow]);
   }
-  if (USE_LINE[fw]) {
+  if (USE_LINE[fw] && !info.download) {
     rows.push(['Use it:', USE_LINE[fw](pkg)]);
   }
   rows.push(['Docs:', `https://mobiscroll.com/docs/${fw}`]);

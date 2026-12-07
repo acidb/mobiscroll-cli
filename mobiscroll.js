@@ -288,6 +288,7 @@ function finishConfig(settings, data) {
       trial: data && data.Trial,
       stylesheet: settings.stylesheet,
       manualSetup: settings.manualSetup,
+      download: settings.download,
       aiSetup,
     });
   });
@@ -577,6 +578,20 @@ function handleConfig(projectType) {
     }
 
     printFeedback('Mobiscroll configuration started.');
+
+    // Mobiscroll from a download: the npm package would be a second copy, so nothing is installed (no sign-in either).
+    // The AI setup and the next steps still run. --no-npm is the download flow itself, so it isn't checked there.
+    if (isLite || isNpmSource) {
+      const download = utils.findDownloadedMobiscroll(currDir, packageJson);
+      if (download) {
+        printWarning(
+          `Mobiscroll is already in this project from a download: ${download}.\n` +
+            'config installs the npm package, which would add a second copy, so nothing was installed from npm.',
+        );
+        finishConfig({ projectType, currDir, packageJsonLocation, packageJson, isNpmSource, isLite, framework, skipAiSetup, download });
+        return;
+      }
+    }
 
     if (isLite) {
       utils.installMobiscrollLite(projectType, mobiscrollVersion, function () {
