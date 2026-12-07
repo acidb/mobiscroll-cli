@@ -249,20 +249,20 @@ test('a file without imports: the line goes to the top', () => {
   assert.strictEqual(configStylesheet.insertImport('render();\n', REACT_CSS), REACT_CSS + '\nrender();\n');
 });
 
-// ---- JavaScript and jQuery: printed only
+// ---- JavaScript and jQuery: nothing written, the lines go to the next-steps block
 
-test('jQuery: the styles line is printed when missing', () => {
-  const { out } = quiet(() => helperMessages.jsHelp('jquery', { found: null }));
-  assert.ok(out.includes("import '@mobiscroll/jquery/dist/css/mobiscroll.min.css';"), out);
-  assert.ok(out.includes('<link rel="stylesheet" href="node_modules/@mobiscroll/jquery/dist/css/mobiscroll.min.css">'), out);
+test('jQuery: missing -> the import and the <link> line, nothing written', () => {
+  const p = project({}, { 'main.js': "import $ from 'jquery';\n" });
+  const result = configStylesheet.checkStylesheet({ projectType: 'jquery', currDir: p.dir });
+  assert.strictEqual(result.status, 'manual');
+  assert.strictEqual(result.line, "import '@mobiscroll/jquery/dist/css/mobiscroll.min.css';");
+  assert.strictEqual(result.link, '<link rel="stylesheet" href="node_modules/@mobiscroll/jquery/dist/css/mobiscroll.min.css">');
+  assert.strictEqual(p.read('main.js'), "import $ from 'jquery';\n");
 });
 
-test('JavaScript: "already referenced" when main.js has it', () => {
+test('JavaScript: already in main.js -> present', () => {
   const p = project({}, { 'main.js': "import '@mobiscroll/javascript/dist/css/mobiscroll.min.css';\n" });
-  const found = configStylesheet.findStylesheet(p.dir);
-  assert.strictEqual(found, 'main.js');
-  const { out } = quiet(() => helperMessages.jsHelp('javascript', { found }));
-  assert.ok(out.includes('already referenced in main.js') && !out.includes('NEXT STEP'), out);
+  assert.deepStrictEqual(configStylesheet.checkStylesheet({ projectType: 'javascript', currDir: p.dir }), { status: 'present', file: 'main.js' });
 });
 
 test('JavaScript: a <link> in index.html counts', () => {
@@ -270,16 +270,10 @@ test('JavaScript: a <link> in index.html counts', () => {
   assert.strictEqual(configStylesheet.findStylesheet(p.dir), 'index.html');
 });
 
-test('--no-npm (no stylesheet info): no styles lines, as before', () => {
-  const { out } = quiet(() => helperMessages.jsHelp('javascript'));
-  assert.ok(!out.includes('stylesheet'), out);
-});
-
-test('React/Vue help with skipStyle shows no stylesheet line', () => {
-  const { out } = quiet(() => helperMessages.reactHelp('', false, true, false, '6.0.0', '@use', true));
-  assert.ok(out.includes("from '@mobiscroll/react'") && !out.includes('mobiscroll.min.css'), out);
+test('the Ionic help still shows the stylesheet line, and no docs links (the next-steps block has them)', () => {
   const ionic = quiet(() => helperMessages.vueHelp(true, false, '6.0.0', '@use'));
-  assert.ok(ionic.out.includes(VUE_CSS), 'Ionic still shows the line: ' + ionic.out);
+  assert.ok(ionic.out.includes(VUE_CSS), ionic.out);
+  assert.ok(!ionic.out.includes('mobiscroll.com/docs'), ionic.out);
 });
 
 tempDirs.forEach((dir) => fs.rmSync(dir, { recursive: true, force: true }));

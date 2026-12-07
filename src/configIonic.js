@@ -129,7 +129,7 @@ ${utils.getScssLoadStatement(
   }
 }
 
-function detectReactPages(settings /*, callback*/) {
+function detectReactPages(settings, callback) {
   // let pages = [],
   const pagesPath = path.resolve(settings.currDir, 'src', 'pages');
 
@@ -147,6 +147,10 @@ function detectReactPages(settings /*, callback*/) {
       settings.mobiscrollVersion,
       utils.getSassLoader(settings.packageJson).syntax,
     );
+  }
+  // the end of the Ionic React config: the trial status and the next steps follow (it never called back before)
+  if (callback) {
+    callback();
   }
 }
 

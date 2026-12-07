@@ -147,7 +147,14 @@ function printSignIn(signIn, how) {
     lines.push('No browser window? Open the link above' + (device ? ', or ' + device : '.'));
   }
   if (!how.askFirst) {
-    lines.push('AI agents: show this link and code to the user and let them approve. Never approve it yourself.');
+    // The rule for an agent, next to the link (an agent may only read this output). --no-wait stops here, so the agent
+    // runs the command again; otherwise this run waits, and a second run would only start another sign-in.
+    const next = how.noWait
+      ? 'show this link and code to the user, wait until they say they approved, then run the same command again.'
+      : "show this link and code to the user now. This command waits for the approval and then continues: don't run it again.";
+    lines.push(
+      'AI agents: ' + next + " Never approve the sign-in yourself, never ask for the user's password and never run npm login.",
+    );
   }
   console.log(lines.join('\n'));
 }
@@ -204,7 +211,7 @@ function webLogin(options) {
   // Prints the sign-in; opens the browser now, or on Enter. Returns the function that stops listening for Enter.
   function announce(signIn, resumed) {
     const opening = !!options.openBrowser && !askFirst && !resumed;
-    printSignIn(signIn, { askFirst: askFirst, opening: opening, resumed: resumed });
+    printSignIn(signIn, { askFirst: askFirst, opening: opening, resumed: resumed, noWait: !!options.noWait });
     if (opening) {
       openBrowser(signIn.loginUrl);
     }

@@ -95,7 +95,8 @@ mobiscroll-cli/
         ├── test-version-resolution.js
         ├── test-web-login.js
         ├── test-help.js
-        └── test-stylesheet.js
+        ├── test-stylesheet.js
+        └── test-next-steps.js
 ```
 
 **One-line role for each key file:**
@@ -284,7 +285,7 @@ Handles old Ionic 2/3 vs. modern Ionic 4+ configurations.
 
 ### React / Vue (`src/configStylesheet.js`)
 
-Only the stylesheet is written; the component code is still printed via `src/helperMessages.js`.
+Only the stylesheet is written; how to use a component, the docs and the examples are in the next-steps block that ends `config`.
 
 - **Already referenced** anywhere in the project (an `import`, `@import` / `@use`, `<link>` or Nuxt's `css` array; `node_modules`, build folders, minified files and `mobiscroll*` folders are skipped): nothing is written. The demo apps import it in `App.jsx` / `App.vue`, which is why the whole project is searched, not only the entry.
 - **Known shape, exactly one entry file:** the import is added after the last top-level import (line endings kept). Next.js: `app/layout.*` or `pages/_app.*` (also under `src/`); Nuxt: the `css` array of `nuxt.config.*`; Create React App: `src/index.*`; Vite and Vue CLI: `src/main.*`.
@@ -292,7 +293,7 @@ Only the stylesheet is written; the component code is still printed via `src/hel
 
 ### jQuery / JavaScript
 
-No file modifications. The config command installs the package and prints the docs links via `src/helperMessages.js`, plus the stylesheet line (an `import` for bundlers, a `<link>` without one) unless the project already references it.
+No file modifications. The config command installs the package; the next-steps block names the stylesheet line (an `import` for bundlers, a `<link>` without one) unless the project already references it (`configStylesheet.checkStylesheet`).
 
 ---
 
@@ -312,6 +313,10 @@ No file modifications. The config command installs the package and prints the do
 New tokens carry a random `mbsc_` secret instead of the password (the registry stores only its hash), so they can be listed and cancelled on mobiscroll.com. The registry the CLI talks to is the `mbscNpmUrl` constant at the top of `src/utils.js`; to test against another registry, change it there (it must be `https://npm.mobiscroll.com` in a release).
 
 **Non-interactive mode** (`--yes`, or no TTY): no prompt is shown. The update prompt is skipped with a hint and the stylesheet uses the default. When the licence doesn't cover the framework (or its maintenance has expired), the trial is installed right away with the line "No active licence for @mobiscroll/<framework>: installing the trial. Buy or renew at https://mobiscroll.com/account/licenses"; in a terminal the person is still asked. After a trial install (`config` and `start`), `printTrialStatus` prints what the registry's licence check says about the account's trial (`Trial`: `none` links `https://mobiscroll.com/accounttrialstarter`, `expired` gives support@mobiscroll.com and links contact and pricing, `active` shows `TrialValid`); nothing when the answer has no `Trial` (an older registry or the `api/access` fallback). The project name / overwrite questions stop with exit code 1 and a message naming the argument to add.
+
+**Who reads the output can't be told.** Non-interactive means `--yes`, or stdin or stdout isn't a terminal (`isNonInteractive()`): most AI agents, but also CI, scripts, a person piping the output, or a person with `--yes`; an agent running in a real terminal looks like a person. So it decides only whether the CLI may ask questions. Text for agents is addressed to them ("AI agents: ...") and harmless to a person; the next-steps block that ends `config` (`helperMessages.nextSteps`, printed by `finishConfig()` in `mobiscroll.js`) is the same for everyone.
+
+**The agent line next to the sign-in link** (`printSignIn` in `src/webLogin.js`, not shown to a person in a terminal): never approve the sign-in, never ask for the user's password, never run `npm login`; with `--no-wait` "run the same command again" after the approval, without it "this command waits ... don't run it again".
 
 **Invariant:** Auth tokens must never appear in log output, error messages, or feedback strings.
 
@@ -348,9 +353,10 @@ node tests/integration/test-version-resolution.js
 node tests/integration/test-web-login.js
 node tests/integration/test-help.js
 node tests/integration/test-stylesheet.js
+node tests/integration/test-next-steps.js
 ```
 
-`test-stylesheet.js` builds small React, Vue, Next.js, Nuxt and plain JavaScript projects in temp folders and checks where the stylesheet goes (or that only the line is printed). `test-web-login.js` covers the browser sign-in, `--no-wait`, token reading, logout cancel and the licence check; `test-help.js` checks that every `--help` screen lists every option and the agent example.
+`test-next-steps.js` checks the block that ends `config` (done, left, use, docs, examples) for each framework and outcome. `test-stylesheet.js` builds small React, Vue, Next.js, Nuxt and plain JavaScript projects in temp folders and checks where the stylesheet goes (or that only the line is printed). `test-web-login.js` covers the browser sign-in, `--no-wait`, token reading, logout cancel and the licence check; `test-help.js` checks that every `--help` screen lists every option and the agent example.
 
 **What is tested:** The `installMobiscroll()` function is called directly with every combination of project type, Mobiscroll version, Angular version, React version, and package manager. The test verifies the generated install command string matches expected output.
 

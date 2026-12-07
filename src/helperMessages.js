@@ -1,5 +1,4 @@
 const chalk = require('chalk');
-const terminalLink = require('terminal-link');
 const semver = require('semver');
 
 function getStyleStatement(stylePath, useScss, scssSyntax) {
@@ -22,9 +21,71 @@ function stylePath(framework, options) {
   return `@mobiscroll/${framework}${lite}/dist/css/mobiscroll.${local}${opts.useScss ? 'scss' : 'min.css'}`;
 }
 
+// How to use a component, per framework (JavaScript and jQuery: the docs say it best)
+const USE_LINE = {
+  react: (pkg) => `import { Eventcalendar } from '${pkg}'; /* or any other component */`,
+  vue: (pkg) => `import { MbscEventcalendar } from '${pkg}'; /* or any other component */`,
+  angular: (pkg) => `import { MbscModule } from '${pkg}'; /* in your component's or module's imports */`,
+};
+
+/**
+ * The block that ends `mobiscroll config`, the same for everyone: whether a person or an agent reads it can't be told
+ * reliably (no terminal also means a script, CI or a piped command), so the CLI doesn't try.
+ * info: { framework: 'react' | 'vue' | 'angular' | 'javascript' | 'jquery' (an Ionic app's own framework),
+ *   version, isLite, isNpmSource, useTrial, trial: the registry's Trial ('none' | 'expired' | 'active' | undefined),
+ *   stylesheet: the result of configStylesheet.addStylesheet / the JS check ({ status, file, line, link }) or undefined
+ *   when the framework's own config handled it (Angular, Ionic), manualSetup: Angular's module couldn't be added }
+ */
+function nextSteps(info) {
+  const fw = info.framework;
+  const pkg = `@mobiscroll/${fw}${info.isLite ? '-lite' : ''}`;
+  const done = [];
+  const left = [];
+
+  if (info.isNpmSource === false) {
+    done.push('configured the downloaded Mobiscroll package');
+  } else {
+    done.push(`installed ${pkg}${info.version ? '@' + info.version : ''}${info.isLite ? '' : info.useTrial ? ' (trial)' : ' (licensed)'}`);
+  }
+
+  const style = info.stylesheet;
+  if (!style) {
+    done.push(info.manualSetup ? '' : 'configured the project');
+  } else if (style.status === 'added') {
+    done.push(`stylesheet added to ${style.file}`);
+  } else if (style.status === 'present') {
+    done.push(`stylesheet already in ${style.file}`);
+  } else {
+    left.push(`add the stylesheet once: ${style.line}` + (style.link ? ` (without a bundler: ${style.link})` : ''));
+  }
+  if (info.manualSetup) {
+    left.push('add the Mobiscroll module and the stylesheet by hand, as shown above');
+  }
+
+  if (info.useTrial && info.trial === 'none') {
+    left.push('start the free trial (same account): https://mobiscroll.com/accounttrialstarter');
+  } else if (info.useTrial && info.trial === 'expired') {
+    left.push('the free trial has ended: write to support@mobiscroll.com to extend it');
+  }
+
+  const rows = [['Done:', done.filter(Boolean).join(' · ')]];
+  left.forEach((item, i) => rows.push([i === 0 ? 'Left:' : '', item]));
+  if (USE_LINE[fw]) {
+    rows.push(['Use it:', USE_LINE[fw](pkg)]);
+  }
+  rows.push(['Docs:', `https://mobiscroll.com/docs/${fw}`]);
+  rows.push(['Examples:', `https://demo.mobiscroll.com/llms.txt (every demo's code, for AI agents)`]);
+  rows.push(['', `https://demo.mobiscroll.com/${fw}/eventcalendar/`]);
+
+  console.log('\n' + chalk.bold.cyan('NEXT STEPS') + (left.length ? '' : chalk.cyan(' - Mobiscroll UI is set up.')));
+  rows.forEach(([label, text]) => console.log('  ' + chalk.bold(label.padEnd(10)) + text));
+  console.log('');
+}
+
 module.exports = {
   stylePath,
   getStyleStatement,
+  nextSteps,
   angularLazy: (isTrial, isLite, isStandalone, isWarning) => {
     const standaloneCode = `
     @Component({
@@ -61,52 +122,28 @@ module.exports = {
       console.log(standaloneCode);
     }
   },
-  // stylesheet: { found } from src/configStylesheet.js findStylesheet() (whether the project already references one),
-  // or undefined (--no-npm: no styles line, as before)
-  jsHelp: (framework, stylesheet) => {
-    if (stylesheet) {
-      const cssPath = stylePath(framework);
-      if (stylesheet.found) {
-        console.log(`\n  The Mobiscroll stylesheet is already referenced in ${chalk.grey(stylesheet.found)}.`);
-      } else {
-        console.log(`\nNEXT STEP: add the Mobiscroll stylesheet once.`);
-        console.log(`  With a bundler, import it at your app's entry: ${chalk.bold.cyan(`import '${cssPath}';`)}`);
-        console.log(`  Without a bundler, link it in your HTML: ${chalk.bold.cyan(`<link rel="stylesheet" href="node_modules/${cssPath}">`)}`);
-      }
-    }
-    console.log(`\nFind more information about the usage on the ` + terminalLink('documentation page:', `https://mobiscroll.com/docs/${framework}`));
-    console.log(`\nFind usage examples on the ` + terminalLink('demo page:', `https://demo.mobiscroll.com/${framework}/eventcalendar/`) + '\n');
-  },
-  // skipStyle: the stylesheet was already handled (src/configStylesheet.js), so only the component import is shown
-  vueHelp: (npmSource, useScss, version, scssSyntax, skipStyle) => {
+  // Ionic only (React and Vue apps get the next-steps block instead): the component import and the stylesheet line.
+  // The docs and the examples are in the next-steps block that ends every config run.
+  vueHelp: (npmSource, useScss, version, scssSyntax) => {
     const cssPath = stylePath('vue', { isNpmSource: npmSource, useScss });
     console.log(
       `
 
 import { MbscEventcalendar } from '@mobiscroll/vue'; /* or import any other component */
-${skipStyle ? '' : getStyleStatement(cssPath, useScss, scssSyntax)}
+${getStyleStatement(cssPath, useScss, scssSyntax)}
         `
     );
-
-    console.log(`\nFind more information about the usage on the ` + terminalLink('documentation page:', 'https://mobiscroll.com/docs/vue'));
-    console.log(`\nFind usage examples on the ` + terminalLink('demo page:', 'https://demo.mobiscroll.com/vue/eventcalendar/') + '\n');
   },
-  // skipStyle: the stylesheet was already handled (src/configStylesheet.js), so only the component import is shown
-  reactHelp: (isTrial, isLite, npmSource, useScss, version, scssSyntax, skipStyle) => {
+  reactHelp: (isTrial, isLite, npmSource, useScss, version, scssSyntax) => {
     const cssPath = stylePath('react', { isLite, isNpmSource: npmSource, useScss });
 
     if (semver.gte(version, '5.0.0-beta')) {
       console.log(
         `
 import { Eventcalendar } from '@mobiscroll/react'; /* or import any other component */
-${skipStyle ? '' : getStyleStatement(cssPath, useScss, scssSyntax)}
+${getStyleStatement(cssPath, useScss, scssSyntax)}
             `
       );
-
-      console.log(
-        `\nFind more information about the usage on the ` + terminalLink('documentation page:', 'https://mobiscroll.com/docs/react')
-      );
-      console.log(`\nFind usage examples on the ` + terminalLink('demo page:', 'https://demo.mobiscroll.com/react/eventcalendar/') + '\n');
     } else {
       console.log(
         `

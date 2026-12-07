@@ -54,7 +54,8 @@ mobiscroll-cli/
         ├── test-version-resolution.js
         ├── test-web-login.js         # Browser sign-in, --no-wait, token reading, logout cancel
         ├── test-help.js              # Every --help screen lists every option and the agent example
-        └── test-stylesheet.js        # React/Vue/Next/Nuxt/JS temp projects: where the stylesheet goes
+        ├── test-stylesheet.js        # React/Vue/Next/Nuxt/JS temp projects: where the stylesheet goes
+        └── test-next-steps.js        # The next-steps block that ends config (done, left, use, docs, examples)
 ```
 
 ---
@@ -78,6 +79,7 @@ node tests/integration/test-version-resolution.js
 node tests/integration/test-web-login.js
 node tests/integration/test-help.js
 node tests/integration/test-stylesheet.js
+node tests/integration/test-next-steps.js
 
 # The registry is the `mbscNpmUrl` const at the top of src/utils.js.
 # To test against another registry (dev, or http://localhost:8081), change it there;
@@ -99,6 +101,7 @@ Before publishing: bump the version in `package.json` and update `CHANGELOG.md`.
 2. For `config`, it calls `utils.checkMbscNpmLogin()` to verify credentials, then calls the top-level `config()` function
 3. `config()` dispatches to `configAngular()`, `configIonic()`, or (React/Vue) `configStylesheet.addStylesheet()` plus `helperMessages`; jQuery/JS only print `helperMessages`
 4. Framework config functions call `utils.installMobiscroll()` to build and run the npm/yarn/pnpm install command, then modify project files
+5. Every config flow ends in `finishConfig()` (`mobiscroll.js`): the trial status, then `helperMessages.nextSteps()`. Config functions must call their callback on every path, also the manual ones, or the run ends without it. It's the same for a person and an agent: `isNonInteractive()` only tells whether the CLI may ask questions, not who reads the output.
 
 ### Key functions in `src/utils.js`
 
@@ -191,9 +194,10 @@ node tests/integration/test-version-resolution.js
 node tests/integration/test-web-login.js
 node tests/integration/test-help.js
 node tests/integration/test-stylesheet.js
+node tests/integration/test-next-steps.js
 ```
 
-`test-web-login.js` covers the browser sign-in, the token reading, the licence check and the trial status; `test-help.js` the `--help` screens; `test-stylesheet.js` the React/Vue stylesheet (temp projects, real files). When changing install command logic, expand the test matrix to cover the new cases.
+`test-web-login.js` covers the browser sign-in, the token reading, the licence check and the trial status; `test-help.js` the `--help` screens; `test-stylesheet.js` the React/Vue stylesheet (temp projects, real files); `test-next-steps.js` the block that ends `config`. When changing install command logic, expand the test matrix to cover the new cases.
 
 ---
 
@@ -243,8 +247,8 @@ When making a change, apply these rules to resolve ambiguity.
 
 - Angular → `src/configAngular.js`
 - Ionic (any sub-framework) → `src/configIonic.js`
-- React, Vue → the stylesheet in `src/configStylesheet.js` (the only file they write: the entry's import, or Nuxt's `css` array; otherwise it prints the line), everything else printed by `helperMessages.js`
-- jQuery, JavaScript → `helperMessages.js` only (no file modifications, just print instructions, the stylesheet line included)
+- React, Vue → the stylesheet in `src/configStylesheet.js` (the only file they write: the entry's import, or Nuxt's `css` array; otherwise it prints the line); the rest is in the next-steps block
+- jQuery, JavaScript → no file modifications; `configStylesheet.checkStylesheet()` finds whether the stylesheet is there, and the next-steps block names the line
 
 **Should a new flag go in `mobiscroll.js` or `utils.js`?**
 

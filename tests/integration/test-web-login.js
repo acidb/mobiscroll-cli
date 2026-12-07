@@ -178,7 +178,11 @@ const cases = [
         const out = printed.join('\n');
         assert.ok(/A person must approve this sign-in\. Opening the approve page/.test(out), 'person + opening');
         assert.ok(out.indexOf('No browser window? Open the link above, or open https://mobiscroll.com/device') !== -1, 'fallback');
-        assert.ok(/AI agents: show this link and code to the user/.test(out), 'agent line');
+        assert.ok(/AI agents: show this link and code to the user now/.test(out), 'agent line');
+        // waiting: the agent must not start a second sign-in
+        assert.ok(out.indexOf("This command waits for the approval and then continues: don't run it again.") !== -1, 'waits, no rerun');
+        assert.ok(out.indexOf('run the same command again') === -1, 'no rerun advice while waiting');
+        assert.ok(out.indexOf("never ask for the user's password and never run npm login") !== -1, 'password and npm login rule');
         assert.ok(out.indexOf('Press Enter') === -1, 'no Enter prompt');
         assert.ok(executed.some((cmd) => cmd.indexOf('id=ag') !== -1), 'browser opened');
       });
@@ -303,6 +307,12 @@ const cases = [
           const out = printed.join('\n');
           assert.ok(out.indexOf('https://mobiscroll.com/cli/approve?id=nw') !== -1, 'link printed');
           assert.ok(out.indexOf('https://mobiscroll.com/device') !== -1, '/device printed');
+          // --no-wait stops: the agent runs the command again after the approval
+          assert.ok(
+            out.indexOf('AI agents: show this link and code to the user, wait until they say they approved, then run the same command again.') !== -1,
+            'agent line: rerun after the approval',
+          );
+          assert.ok(out.indexOf("never ask for the user's password and never run npm login") !== -1, 'password and npm login rule');
           assert.strictEqual(pendingState().doneUrl, 'https://npm.mobiscroll.com/-/v1/done/nw-done');
         });
     },
@@ -321,6 +331,7 @@ const cases = [
           assert.strictEqual(requests[0].method, 'get', 'checks the kept sign-in, starts none');
           assert.strictEqual(requests[0].url, 'https://npm.mobiscroll.com/-/v1/done/nw-done');
           assert.ok(printed.join('\n').indexOf('NWNW-NWNW') !== -1, 'the same code again');
+          assert.ok(/then run the same command again\. Never approve/.test(printed.join('\n')), 'the agent rule again');
           assert.ok(pendingState(), 'still kept');
         });
     },

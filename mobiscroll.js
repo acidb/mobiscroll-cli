@@ -238,45 +238,49 @@ function config(settings, callback) {
       configIonic(settings, callback);
       break;
     case 'react':
-      configStylesheet.addStylesheet(settings);
-      helperMessages.reactHelp(
-        settings.apiKey,
-        settings.isLite,
-        settings.isNpmSource,
-        settings.useScss,
-        settings.mobiscrollVersion,
-        utils.getSassLoader(settings.packageJson).syntax,
-        true,
-      );
-      if (callback) {
-        callback();
-      }
-      break;
     case 'vue':
-      configStylesheet.addStylesheet(settings);
-      helperMessages.vueHelp(
-        settings.isNpmSource,
-        settings.useScss,
-        settings.mobiscrollVersion,
-        utils.getSassLoader(settings.packageJson).syntax,
-        true,
-      );
+      // the stylesheet; the component import, the docs and the examples are in the next-steps block (finishConfig)
+      settings.stylesheet = configStylesheet.addStylesheet(settings);
       if (callback) {
         callback();
       }
       break;
     case 'jquery':
-    case 'javascript':
-      // no bundler to rely on: the line is only printed (with --no-npm, as before, nothing)
-      helperMessages.jsHelp(
-        projectType,
-        settings.isNpmSource === false ? undefined : { found: configStylesheet.findStylesheet(settings.currDir) },
-      );
+    case 'javascript': {
+      // no bundler to rely on: nothing is written, the next-steps block names the line (with --no-npm: nothing)
+      if (settings.isNpmSource !== false) {
+        settings.stylesheet = configStylesheet.checkStylesheet(settings);
+      }
       if (callback) {
         callback();
       }
       break;
+    }
   }
+}
+
+/**
+ * The end of `mobiscroll config`, once: whether the installed trial will work, then the next-steps block (the same for
+ * a person and an agent: which one reads the output can't be told reliably). data: the licence check's answer, if any.
+ */
+function finishConfig(settings, data) {
+  if (settings.finished) {
+    return; // some Ionic paths call back more than once
+  }
+  settings.finished = true;
+  if (settings.useTrial && data) {
+    utils.printTrialStatus(data);
+  }
+  helperMessages.nextSteps({
+    framework: settings.framework || settings.projectType,
+    version: settings.mobiscrollVersion,
+    isLite: settings.isLite,
+    isNpmSource: settings.isNpmSource,
+    useTrial: settings.useTrial,
+    trial: data && data.Trial,
+    stylesheet: settings.stylesheet,
+    manualSetup: settings.manualSetup,
+  });
 }
 
 function cloneProject(url, type, framework, name, newAppLocation, gitOptions, callback) {
@@ -548,9 +552,11 @@ function handleConfig(projectType) {
           apiKey: '',
           isLite,
           useScss,
+          framework,
+          mobiscrollVersion,
         };
 
-        config(configObject);
+        config(configObject, () => finishConfig(configObject));
       });
     } else if (isNpmSource) {
       utils.checkMbscNpmLogin(
@@ -587,14 +593,8 @@ function handleConfig(projectType) {
               configObject.mobiscrollVersion = version;
               askStyleSheetType(version, useScss, configObject, (isScssSelected) => {
                 configObject.useScss = isScssSelected;
-                let trialNoted = false;
-                config(configObject, () => {
-                  // last: whether the installed trial will work (some Ionic paths call back more than once)
-                  if (useTrial && !trialNoted) {
-                    trialNoted = true;
-                    utils.printTrialStatus(data);
-                  }
-                });
+                // last: whether the installed trial will work, then the next steps
+                config(configObject, () => finishConfig(configObject, data));
               });
             });
           });
@@ -801,6 +801,7 @@ function handleConfig(projectType) {
                             fs.unlinkSync(path.resolve(packageFolder, 'package.json')); // delete the package.json in dist
                             utils.deleteFolder(mbscFolderLocation); // delete source folder
                             utils.deleteFolder(distFolder); // delete created dist
+                            finishConfig(configObject);
                           });
                         });
                       });

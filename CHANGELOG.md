@@ -7,15 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- The CLI docs moved to https://mobiscroll.com/docs/tooling/cli: `mobiscroll --help`, the README and the npm homepage link there (the old address redirects).
-
-## [Unreleased]
-
 ### Added
 
 - `mobiscroll config react` and `mobiscroll config vue` add the Mobiscroll stylesheet to the app's entry: Vite and Vue CLI (`src/main.*`), Create React App (`src/index.*`), Next.js (`app/layout.*` or `pages/_app.*`) and Nuxt (the `css` array of `nuxt.config.*`). Nothing is changed when the project already imports it (also from another file, such as `App.jsx`). In any other case (SCSS, another setup, several possible entry files) the CLI prints the exact line to add, on every run until it's there. For jQuery and JavaScript it prints the line (an `import`, or a `<link>` without a bundler).
+- `mobiscroll config` ends with a "Next steps" block, the same for everyone: what was done (the package, version, licence or trial, the stylesheet), what's left (only when something is: a stylesheet line, starting or extending the trial), how to use a component, the docs and the examples (https://demo.mobiscroll.com/llms.txt). It replaces the separate docs and demo links. Ionic React and Angular's manual setup now get it too, and with it the trial status, which they skipped before.
+
+### Changed
+
+- The CLI docs moved to https://mobiscroll.com/docs/tooling/cli: `mobiscroll --help`, the README and the npm homepage link there (the old address redirects).
+- The sign-in line for AI agents is complete: never approve the sign-in, never ask for the user's password, never run `npm login`. With `--no-wait` it says to run the same command again after the approval; without it, that the command waits and must not be run again.
 
 ## [2.0.1] - 2026-11-24
 

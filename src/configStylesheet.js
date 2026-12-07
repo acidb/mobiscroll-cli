@@ -213,8 +213,22 @@ function addStylesheet(settings) {
   return { status: 'added', file, line };
 }
 
+/**
+ * JavaScript and jQuery: nothing is written (no bundler to rely on). Whether the project already references the
+ * stylesheet, or the lines to add (an import for a bundler, a <link> without one), for the next-steps block.
+ */
+function checkStylesheet(settings) {
+  const found = findStylesheet(settings.currDir);
+  if (found) {
+    return { status: 'present', file: found };
+  }
+  const cssPath = helperMessages.stylePath(settings.projectType);
+  return { status: 'manual', line: `import '${cssPath}';`, link: `<link rel="stylesheet" href="node_modules/${cssPath}">` };
+}
+
 module.exports = {
   addStylesheet,
+  checkStylesheet,
   findStylesheet,
   // exported for the tests
   findEntry,
