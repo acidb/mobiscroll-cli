@@ -67,7 +67,7 @@ For the full command and flag reference, run:
 mobiscroll --help
 ```
 
-or visit the [CLI docs page](https://mobiscroll.com/docs/javascript/core-concepts/cli).
+or visit the [CLI docs page](https://mobiscroll.com/docs/tooling/cli).
 
 ## License
 

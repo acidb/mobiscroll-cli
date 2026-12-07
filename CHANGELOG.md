@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The CLI docs moved to https://mobiscroll.com/docs/tooling/cli: `mobiscroll --help`, the README and the npm homepage link there (the old address redirects).
+
+## [Unreleased]
+
 ### Added
 
 - `mobiscroll config react` and `mobiscroll config vue` add the Mobiscroll stylesheet to the app's entry: Vite and Vue CLI (`src/main.*`), Create React App (`src/index.*`), Next.js (`app/layout.*` or `pages/_app.*`) and Nuxt (the `css` array of `nuxt.config.*`). Nothing is changed when the project already imports it (also from another file, such as `App.jsx`). In any other case (SCSS, another setup, several possible entry files) the CLI prints the exact line to add, on every run until it's there. For jQuery and JavaScript it prints the line (an `import`, or a `<link>` without a bundler).
