@@ -8,6 +8,7 @@
 
 - `mobiscroll config <type>` — installs Mobiscroll UI packages and configures the project (agents: `--yes --no-wait`)
 - `mobiscroll login` / `logout` — browser sign-in (or `--password`), credentials in `.npmrc` / `.yarnrc.yml`; logout also cancels the token on the registry
+- `mobiscroll ai-setup [type]` — the Mobiscroll MCP server in the project's editor configs and a note in AGENTS.md (also the last step of `config`; `--skip-ai-setup`)
 - `mobiscroll start <type> [name]` — clones a Mobiscroll starter/demo project
 
 **Supported framework types:** `angular`, `ionic`, `react`, `vue`, `jquery`, `javascript`
@@ -38,6 +39,7 @@ mobiscroll-cli/
 │   ├── configAngular.js       # Angular-specific: app.module.ts, angular.json, SCSS, standalone components
 │   ├── configIonic.js         # Ionic variants: Angular/React/Vue, lazy loading, CSS copy scripts
 │   ├── configStylesheet.js    # React/Vue: adds the stylesheet import to the entry (or prints the line)
+│   ├── configAiSetup.js       # AI setup: Mobiscroll MCP server in .mcp.json/.cursor/.vscode, AGENTS.md note
 │   ├── helperMessages.js      # Per-framework usage instructions printed after config
 │   ├── help.js                # The --help screens (option rows come from the registered options)
 │   ├── webLogin.js            # Browser sign-in (npm web login protocol on the registry), --no-wait, machine id
@@ -55,7 +57,8 @@ mobiscroll-cli/
         ├── test-web-login.js         # Browser sign-in, --no-wait, token reading, logout cancel
         ├── test-help.js              # Every --help screen lists every option and the agent example
         ├── test-stylesheet.js        # React/Vue/Next/Nuxt/JS temp projects: where the stylesheet goes
-        └── test-next-steps.js        # The next-steps block that ends config (done, left, use, docs, examples)
+        ├── test-next-steps.js        # The next-steps block that ends config (done, left, use, docs, examples)
+        └── test-ai-setup.js          # AI setup: editor MCP configs, the AGENTS.md note, mobiscroll ai-setup
 ```
 
 ---
@@ -80,6 +83,7 @@ node tests/integration/test-web-login.js
 node tests/integration/test-help.js
 node tests/integration/test-stylesheet.js
 node tests/integration/test-next-steps.js
+node tests/integration/test-ai-setup.js
 
 # The registry is the `mbscNpmUrl` const at the top of src/utils.js.
 # To test against another registry (dev, or http://localhost:8081), change it there;
@@ -101,7 +105,7 @@ Before publishing: bump the version in `package.json` and update `CHANGELOG.md`.
 2. For `config`, it calls `utils.checkMbscNpmLogin()` to verify credentials, then calls the top-level `config()` function
 3. `config()` dispatches to `configAngular()`, `configIonic()`, or (React/Vue) `configStylesheet.addStylesheet()` plus `helperMessages`; jQuery/JS only print `helperMessages`
 4. Framework config functions call `utils.installMobiscroll()` to build and run the npm/yarn/pnpm install command, then modify project files
-5. Every config flow ends in `finishConfig()` (`mobiscroll.js`): the trial status, then `helperMessages.nextSteps()`. Config functions must call their callback on every path, also the manual ones, or the run ends without it. It's the same for a person and an agent: `isNonInteractive()` only tells whether the CLI may ask questions, not who reads the output.
+5. Every config flow ends in `finishConfig()` (`mobiscroll.js`): the trial status, the AI setup (`configStep()` in `src/configAiSetup.js`: asks in a terminal, runs with `--yes` / no terminal, skipped with `--skip-ai-setup` or `CI`), then `helperMessages.nextSteps()`. Config functions must call their callback on every path, also the manual ones, or the run ends without it. It's the same for a person and an agent: `isNonInteractive()` only tells whether the CLI may ask questions, not who reads the output.
 
 ### Key functions in `src/utils.js`
 
@@ -195,9 +199,10 @@ node tests/integration/test-web-login.js
 node tests/integration/test-help.js
 node tests/integration/test-stylesheet.js
 node tests/integration/test-next-steps.js
+node tests/integration/test-ai-setup.js
 ```
 
-`test-web-login.js` covers the browser sign-in, the token reading, the licence check and the trial status; `test-help.js` the `--help` screens; `test-stylesheet.js` the React/Vue stylesheet (temp projects, real files); `test-next-steps.js` the block that ends `config`. When changing install command logic, expand the test matrix to cover the new cases.
+`test-web-login.js` covers the browser sign-in, the token reading, the licence check and the trial status; `test-help.js` the `--help` screens; `test-stylesheet.js` the React/Vue stylesheet (temp projects, real files); `test-next-steps.js` the block that ends `config`; `test-ai-setup.js` the AI setup. When changing install command logic, expand the test matrix to cover the new cases.
 
 ---
 

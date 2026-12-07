@@ -41,6 +41,14 @@ mobiscroll logout
 
 Signs you in to the Mobiscroll npm registry, or signs you out. Each sign-in creates a token in the project's `.npmrc` (or the global one with `-g`). Tokens don't expire: see and cancel them at [mobiscroll.com/account/tokens](https://mobiscroll.com/account/tokens). `mobiscroll logout` also cancels your token. To sign in with your user name and password (or the team npm user secret) in the terminal instead of the browser, add `--password`. If you commit the project's `.npmrc`, installs work for everyone out of the box, but anyone who can read the repository can use the token; for other setups see [Using the npm auth token securely](https://mobiscroll.com/docs/javascript/guides/npm-auth-token). With `-g`, the CLI doesn't touch the project's `.npmrc`; if that file has a token, npm keeps using it, and the CLI warns you.
 
+At the end, `config` sets up AI coding agents for Mobiscroll (the AI setup, below). In a terminal it asks first (Enter means yes); with `--yes` or without a terminal it runs right away; `--skip-ai-setup` skips it, and so does a CI environment (`CI` set).
+
+```bash
+mobiscroll ai-setup [type]
+```
+
+The AI setup on its own. It adds the Mobiscroll MCP server (`https://mcp.mobiscroll.com/`) to the project config of the AI coding editors it finds: `.mcp.json` for Claude Code, `.cursor/mcp.json` for Cursor, `.vscode/mcp.json` for VS Code and GitHub Copilot. It also adds a short note to `AGENTS.md` (created if missing, and to `CLAUDE.md` if there is one) that tells agents where the Mobiscroll docs and the MCP server are. Other settings in these files are kept, and running it again changes nothing. With no editor config in the project, only `AGENTS.md` is written. The type is optional: it's detected from `package.json`.
+
 ```bash
 mobiscroll start <type> <name>
 ```
@@ -55,7 +63,7 @@ An AI agent can't approve a sign-in. It runs:
 mobiscroll config <type> --yes --no-wait
 ```
 
-The command prints a sign-in link and a code, then stops. The agent shows both to you, you approve in your browser, and the agent runs the same command again (within 10 minutes). The agent never approves the sign-in itself, never asks for your password and never runs `npm login`. If the CLI prints a note or warning about the token or the trial, the agent shows it to you. `--yes` never asks a question; it's automatic when there is no terminal. The CLI prints these rules next to the sign-in link too, so an agent that only reads the output knows them. Every `config` run ends with a "Next steps" block: what was done, what's left, how to use a component, the docs and the examples.
+The command prints a sign-in link and a code, then stops. The agent shows both to you, you approve in your browser, and the agent runs the same command again (within 10 minutes). The agent never approves the sign-in itself, never asks for your password and never runs `npm login`. If the CLI prints a note or warning about the token or the trial, the agent shows it to you. `--yes` never asks a question; it's automatic when there is no terminal. The CLI prints these rules next to the sign-in link too, so an agent that only reads the output knows them. Every `config` run ends with a "Next steps" block: what was done, what's left, how to use a component, the docs and the examples. Run by an agent, `config` also does the AI setup (the MCP server and the `AGENTS.md` note) without asking; add `--skip-ai-setup` to leave it out.
 
 A CI pipeline doesn't run the sign-in: nobody is there to approve it. Sign in once, store your token in a CI secret and reference it from `.npmrc`, as described in [Using the npm auth token securely](https://mobiscroll.com/docs/javascript/guides/npm-auth-token). An AI agent working without a browser, for example in a cloud sandbox, still uses the command above: you approve on your own device.
 

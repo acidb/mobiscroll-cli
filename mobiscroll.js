@@ -7,6 +7,7 @@ const utils = require('./src/utils.js');
 const configIonic = require('./src/configIonic.js').configIonic;
 const configAngular = require('./src/configAngular.js').configAngular;
 const configStylesheet = require('./src/configStylesheet.js');
+const configAiSetup = require('./src/configAiSetup.js');
 const chalk = require('chalk');
 const path = require('path');
 const helperMessages = require('./src/helperMessages.js');
@@ -35,6 +36,7 @@ var startIoncVesrion = '';
 var isYes = false;
 var usePasswordLogin = false;
 var useNoWait = false;
+var skipAiSetup = false;
 
 process.env.HOME = process.env.HOME || ''; // fix npm-cli-login plugin on windows
 
@@ -211,6 +213,10 @@ function handleNoWait() {
   useNoWait = true;
 }
 
+function handleSkipAiSetup() {
+  skipAiSetup = true;
+}
+
 function config(settings, callback) {
   var packageJson = settings.packageJson;
 
@@ -260,8 +266,9 @@ function config(settings, callback) {
 }
 
 /**
- * The end of `mobiscroll config`, once: whether the installed trial will work, then the next-steps block (the same for
- * a person and an agent: which one reads the output can't be told reliably). data: the licence check's answer, if any.
+ * The end of `mobiscroll config`, once: whether the installed trial will work, the AI setup, then the next-steps block
+ * (the same for a person and an agent: which one reads the output can't be told reliably). data: the licence check's
+ * answer, if any.
  */
 function finishConfig(settings, data) {
   if (settings.finished) {
@@ -271,16 +278,47 @@ function finishConfig(settings, data) {
   if (settings.useTrial && data) {
     utils.printTrialStatus(data);
   }
-  helperMessages.nextSteps({
-    framework: settings.framework || settings.projectType,
-    version: settings.mobiscrollVersion,
-    isLite: settings.isLite,
-    isNpmSource: settings.isNpmSource,
-    useTrial: settings.useTrial,
-    trial: data && data.Trial,
-    stylesheet: settings.stylesheet,
-    manualSetup: settings.manualSetup,
+  configAiSetup.configStep(settings, { interactive: !isNonInteractive(), prompt: inquirer.prompt }).then((aiSetup) => {
+    helperMessages.nextSteps({
+      framework: settings.framework || settings.projectType,
+      version: settings.mobiscrollVersion,
+      isLite: settings.isLite,
+      isNpmSource: settings.isNpmSource,
+      useTrial: settings.useTrial,
+      trial: data && data.Trial,
+      stylesheet: settings.stylesheet,
+      manualSetup: settings.manualSetup,
+      aiSetup,
+    });
   });
+}
+
+/** `mobiscroll ai-setup [framework]`: the AI setup on its own. Running it is the answer, so it never asks. */
+function handleAiSetup(type) {
+  const currDir = process.cwd();
+  const packageJsonLocation = path.resolve(currDir, 'package.json');
+  let packageJson = null;
+  try {
+    packageJson = fs.existsSync(packageJsonLocation) ? JSON.parse(fs.readFileSync(packageJsonLocation, 'utf8')) : null;
+  } catch (e) {
+    packageJson = null;
+  }
+  const types = ['angular', 'ionic', 'javascript', 'jquery', 'react', 'vue'];
+  if (type && types.indexOf(type) === -1) {
+    printWarning(`Unknown type: ${type}. Use one of: ${types.join(', ')}, or leave it out to detect it from package.json.`);
+    process.exitCode = 1;
+    return;
+  }
+  // Ionic: the note names the framework underneath
+  const framework = type && type !== 'ionic' ? type : configAiSetup.detectFramework(packageJson);
+  const result = configAiSetup.runAiSetup({ currDir, framework });
+  printFeedback(
+    result.manual.length
+      ? 'AI setup done, with the steps above left to do by hand.'
+      : result.written.length
+        ? 'AI setup done. Restart your AI coding agent or editor so it loads the Mobiscroll MCP server.'
+        : 'AI setup: everything was already in place.',
+  );
 }
 
 function cloneProject(url, type, framework, name, newAppLocation, gitOptions, callback) {
@@ -554,6 +592,7 @@ function handleConfig(projectType) {
           useScss,
           framework,
           mobiscrollVersion,
+          skipAiSetup,
         };
 
         config(configObject, () => finishConfig(configObject));
@@ -586,6 +625,7 @@ function handleConfig(projectType) {
               legacyPeerFlag,
               package: data.Package,
               nonInteractive: isNonInteractive(),
+              skipAiSetup,
             };
 
             // Install mobiscroll npm package
@@ -684,6 +724,7 @@ function handleConfig(projectType) {
             useScss,
             framework,
             mobiscrollVersion,
+            skipAiSetup,
           };
 
           askStyleSheetType(version, useScss, configObject, (isScssSelected) => {
@@ -901,7 +942,8 @@ const configCommand = program
     handleLegacyPeerFlags,
   )
   .option('--password', passwordOptionText, handlePasswordLogin)
-  .option('--no-wait', noWaitOptionText, handleNoWait);
+  .option('--no-wait', noWaitOptionText, handleNoWait)
+  .option('--skip-ai-setup', "Don't add the Mobiscroll MCP server and the AGENTS.md note (the last step of config)", handleSkipAiSetup);
 configCommand.helpInformation = () => help.config(configCommand);
 
 const loginCommand = program
@@ -923,6 +965,14 @@ const logoutCommand = program
   .option('--proxy [proxy]', proxyOptionText, handleProxy)
   .action(handleLogout);
 logoutCommand.helpInformation = () => help.logout(logoutCommand);
+
+const aiSetupCommand = program
+  .command('ai-setup [types]')
+  .description(
+    'Sets up AI coding agents for Mobiscroll UI: adds the Mobiscroll MCP server to the editor configs in the project (Claude Code, Cursor, VS Code) and a note to AGENTS.md. Also the last step of mobiscroll config.',
+  )
+  .action(handleAiSetup);
+aiSetupCommand.helpInformation = () => help.aiSetup(aiSetupCommand);
 
 const startCommand = program
   .command('start [types] [name]')

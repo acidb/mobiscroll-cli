@@ -76,6 +76,7 @@ mobiscroll-cli/
 │   ├── configAngular.js        # Angular file modifications (app.module.ts, angular.json, SCSS)
 │   ├── configIonic.js          # Ionic file modifications (index.html, variables.scss, copy scripts)
 │   ├── configStylesheet.js     # React/Vue: adds the stylesheet import to the entry, or prints the line
+│   ├── configAiSetup.js        # The AI setup: the MCP server in the editor configs, the AGENTS.md note
 │   ├── helperMessages.js       # Printed usage instructions for React/Vue/jQuery/JS
 │   ├── help.js                 # The --help screens (option rows come from the registered options)
 │   ├── webLogin.js             # Browser sign-in (npm's web login protocol on the registry), --no-wait
@@ -96,7 +97,8 @@ mobiscroll-cli/
         ├── test-web-login.js
         ├── test-help.js
         ├── test-stylesheet.js
-        └── test-next-steps.js
+        ├── test-next-steps.js
+        └── test-ai-setup.js
 ```
 
 **One-line role for each key file:**
@@ -107,7 +109,8 @@ mobiscroll-cli/
 | `src/utils.js` | Shared logic only — no framework branching allowed here |
 | `src/configAngular.js` | Everything Angular touches on disk |
 | `src/configIonic.js` | Everything Ionic touches on disk |
-| `src/configStylesheet.js` | The stylesheet of React and Vue projects (the only file React/Vue `config` writes) |
+| `src/configStylesheet.js` | The stylesheet of React and Vue projects |
+| `src/configAiSetup.js` | The AI setup: `.mcp.json` / `.cursor/mcp.json` / `.vscode/mcp.json` and the `AGENTS.md` note |
 | `src/helperMessages.js` | Output strings only, no side effects |
 | `src/webLogin.js` | Browser sign-in (npm web login on the registry), `--no-wait`, machine id |
 | `src/token.js` | Reads the npm token from `.npmrc` / `.yarnrc.yml` (never prints it) |
@@ -183,6 +186,7 @@ Installs and configures Mobiscroll in an existing project.
 | `-g, --global` | Write auth to the user-level `~/.npmrc` instead of the project's `.npmrc`; the project file is not touched |
 | `--password` | Old user name + password (or team secret) prompt instead of the browser sign-in |
 | `--no-wait` | Start the browser sign-in, print the link and code, and exit 0. The next run picks the sign-in up (see Authentication flow) |
+| `--skip-ai-setup` | Leave out the last step, the AI setup (see `mobiscroll ai-setup`) |
 | `-y, --yes` | Program-level: never prompt. Automatic when stdin/stdout is not a TTY (AI agents, scripts) |
 
 **What it does in order:**
@@ -204,6 +208,17 @@ Authenticates with the Mobiscroll npm registry through the browser (see Authenti
 ### `mobiscroll logout`
 
 Cancels the token on the registry (`DELETE /-/user/token/<token>`; the registry cancels personal tokens only, and a `${VAR}` reference is never sent), then removes credentials from `.npmrc` and `.yarnrc.yml`.
+
+---
+
+### `mobiscroll ai-setup [type]`
+
+The AI setup (`src/configAiSetup.js`), also the last step of `config` (`configStep()`, called from `finishConfig()` in `mobiscroll.js`, before the next-steps block).
+
+- **The MCP server** (`https://mcp.mobiscroll.com/`), in the project config of each editor found, with the snippets of the docs (`tooling/agents`): Claude Code `.mcp.json` (`mcpServers`, `type: "http"`; found by `.claude`, `CLAUDE.md`, `.mcp.json`, or `CLAUDECODE=1`), Cursor `.cursor/mcp.json` (`mcpServers`, no `type`: Cursor rejects it; found by `.cursor`), VS Code / Copilot `.vscode/mcp.json` (`servers`, not `mcpServers`; found by `.vscode`). The JSON is merged and its indentation kept; an existing `mobiscroll` entry is left alone; a file that isn't plain JSON (VS Code allows comments) isn't touched and the snippet is printed. Never a global or user config.
+- **The note**, between `<!-- mobiscroll:start -->` and `<!-- mobiscroll:end -->`: `AGENTS.md` (created if missing) and `CLAUDE.md` when there is one, unless that only imports `AGENTS.md` (`@AGENTS.md`). A later run updates the note in place.
+- **When `config` runs it:** skipped with `--skip-ai-setup` or when `CI` is set (`skipReason()`); a person in a terminal is asked (default yes); `--yes` or no terminal: it runs. The standalone command never asks. The type is optional (`detectFramework()` reads `package.json`); `ionic` names the framework underneath.
+- With no editor found, only `AGENTS.md` is written: it names the server, so the agent can connect it.
 
 ---
 
@@ -354,9 +369,10 @@ node tests/integration/test-web-login.js
 node tests/integration/test-help.js
 node tests/integration/test-stylesheet.js
 node tests/integration/test-next-steps.js
+node tests/integration/test-ai-setup.js
 ```
 
-`test-next-steps.js` checks the block that ends `config` (done, left, use, docs, examples) for each framework and outcome. `test-stylesheet.js` builds small React, Vue, Next.js, Nuxt and plain JavaScript projects in temp folders and checks where the stylesheet goes (or that only the line is printed). `test-web-login.js` covers the browser sign-in, `--no-wait`, token reading, logout cancel and the licence check; `test-help.js` checks that every `--help` screen lists every option and the agent example.
+`test-ai-setup.js` checks the AI setup in temp projects (each editor's file, merging, an existing entry, a file with comments, the note created / updated / skipped) and runs `mobiscroll ai-setup` itself. `test-next-steps.js` checks the block that ends `config` (done, left, use, docs, examples) for each framework and outcome. `test-stylesheet.js` builds small React, Vue, Next.js, Nuxt and plain JavaScript projects in temp folders and checks where the stylesheet goes (or that only the line is printed). `test-web-login.js` covers the browser sign-in, `--no-wait`, token reading, logout cancel and the licence check; `test-help.js` checks that every `--help` screen lists every option and the agent example.
 
 **What is tested:** The `installMobiscroll()` function is called directly with every combination of project type, Mobiscroll version, Angular version, React version, and package manager. The test verifies the generated install command string matches expected output.
 

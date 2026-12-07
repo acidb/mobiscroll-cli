@@ -34,7 +34,8 @@ const USE_LINE = {
  * info: { framework: 'react' | 'vue' | 'angular' | 'javascript' | 'jquery' (an Ionic app's own framework),
  *   version, isLite, isNpmSource, useTrial, trial: the registry's Trial ('none' | 'expired' | 'active' | undefined),
  *   stylesheet: the result of configStylesheet.addStylesheet / the JS check ({ status, file, line, link }) or undefined
- *   when the framework's own config handled it (Angular, Ionic), manualSetup: Angular's module couldn't be added }
+ *   when the framework's own config handled it (Angular, Ionic), manualSetup: Angular's module couldn't be added,
+ *   aiSetup: configAiSetup.runAiSetup's result ({ written, present, manual }), or { skipped: 'flag' | 'ci' | 'declined' } }
  */
 function nextSteps(info) {
   const fw = info.framework;
@@ -62,6 +63,18 @@ function nextSteps(info) {
     left.push('add the Mobiscroll module and the stylesheet by hand, as shown above');
   }
 
+  const ai = info.aiSetup;
+  let aiRow = null;
+  if (ai && !ai.skipped) {
+    const files = (ai.written || []).concat(ai.present || []);
+    if (files.length) {
+      done.push('AI setup: ' + files.join(', '));
+    }
+    (ai.manual || []).forEach((m) => left.push(`add the Mobiscroll MCP server to ${m.file} by hand, as shown above`));
+  } else if (ai && (ai.skipped === 'flag' || ai.skipped === 'declined')) {
+    aiRow = 'skipped; run mobiscroll ai-setup any time to add the MCP server and the AGENTS.md note';
+  }
+
   if (info.useTrial && info.trial === 'none') {
     left.push('start the free trial (same account): https://mobiscroll.com/accounttrialstarter');
   } else if (info.useTrial && info.trial === 'expired') {
@@ -70,6 +83,9 @@ function nextSteps(info) {
 
   const rows = [['Done:', done.filter(Boolean).join(' · ')]];
   left.forEach((item, i) => rows.push([i === 0 ? 'Left:' : '', item]));
+  if (aiRow) {
+    rows.push(['AI setup:', aiRow]);
+  }
   if (USE_LINE[fw]) {
     rows.push(['Use it:', USE_LINE[fw](pkg)]);
   }

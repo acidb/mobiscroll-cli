@@ -114,5 +114,24 @@ test('--no-npm and lite', () => {
   assert.ok(line(lite, 'Use it:').includes("from '@mobiscroll/react-lite'"), lite);
 });
 
+test('AI setup done: its files in "Done"', () => {
+  const out = block({ framework: 'react', version: '6.3.0', stylesheet: { status: 'added', file: 'src/main.jsx' }, aiSetup: { written: ['.mcp.json', 'AGENTS.md'], present: [], manual: [] } });
+  assert.ok(line(out, 'Done:').endsWith('· AI setup: .mcp.json, AGENTS.md'), out);
+  assert.ok(!out.includes('skipped'), 'no "skipped" row when it ran: ' + out);
+});
+
+test('AI setup with a file to do by hand: under "Left"', () => {
+  const out = block({ framework: 'vue', stylesheet: { status: 'added', file: 'src/main.js' }, aiSetup: { written: ['AGENTS.md'], present: [], manual: [{ file: '.vscode/mcp.json' }] } });
+  assert.ok(line(out, 'Left:').includes('add the Mobiscroll MCP server to .vscode/mcp.json by hand'), out);
+});
+
+test('AI setup skipped (--skip-ai-setup, or No): how to add it later; in CI: nothing', () => {
+  for (const skipped of ['flag', 'declined']) {
+    const out = block({ framework: 'react', aiSetup: { skipped } });
+    assert.ok(line(out, 'AI setup:').includes('run mobiscroll ai-setup any time'), out);
+  }
+  assert.ok(!block({ framework: 'react', aiSetup: { skipped: 'ci' } }).includes('ai-setup'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
