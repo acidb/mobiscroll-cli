@@ -75,6 +75,7 @@ mobiscroll-cli/
 │   ├── utils.js                # All shared helpers: install commands, API calls, file I/O, auth
 │   ├── configAngular.js        # Angular file modifications (app.module.ts, angular.json, SCSS)
 │   ├── configIonic.js          # Ionic file modifications (index.html, variables.scss, copy scripts)
+│   ├── configStylesheet.js     # React/Vue: adds the stylesheet import to the entry, or prints the line
 │   ├── helperMessages.js       # Printed usage instructions for React/Vue/jQuery/JS
 │   ├── help.js                 # The --help screens (option rows come from the registered options)
 │   ├── webLogin.js             # Browser sign-in (npm's web login protocol on the registry), --no-wait
@@ -93,7 +94,8 @@ mobiscroll-cli/
         ├── test-install-commands.js
         ├── test-version-resolution.js
         ├── test-web-login.js
-        └── test-help.js
+        ├── test-help.js
+        └── test-stylesheet.js
 ```
 
 **One-line role for each key file:**
@@ -104,6 +106,7 @@ mobiscroll-cli/
 | `src/utils.js` | Shared logic only — no framework branching allowed here |
 | `src/configAngular.js` | Everything Angular touches on disk |
 | `src/configIonic.js` | Everything Ionic touches on disk |
+| `src/configStylesheet.js` | The stylesheet of React and Vue projects (the only file React/Vue `config` writes) |
 | `src/helperMessages.js` | Output strings only, no side effects |
 | `src/webLogin.js` | Browser sign-in (npm web login on the registry), `--no-wait`, machine id |
 | `src/token.js` | Reads the npm token from `.npmrc` / `.yarnrc.yml` (never prints it) |
@@ -279,9 +282,17 @@ Actions:
 
 Handles old Ionic 2/3 vs. modern Ionic 4+ configurations.
 
-### React / Vue / jQuery / JavaScript
+### React / Vue (`src/configStylesheet.js`)
 
-No file modifications. The config command installs the package and prints copy-paste integration code via `src/helperMessages.js`. Customers add the imports and component usage themselves.
+Only the stylesheet is written; the component code is still printed via `src/helperMessages.js`.
+
+- **Already referenced** anywhere in the project (an `import`, `@import` / `@use`, `<link>` or Nuxt's `css` array; `node_modules`, build folders, minified files and `mobiscroll*` folders are skipped): nothing is written. The demo apps import it in `App.jsx` / `App.vue`, which is why the whole project is searched, not only the entry.
+- **Known shape, exactly one entry file:** the import is added after the last top-level import (line endings kept). Next.js: `app/layout.*` or `pages/_app.*` (also under `src/`); Nuxt: the `css` array of `nuxt.config.*`; Create React App: `src/index.*`; Vite and Vue CLI: `src/main.*`.
+- **Anything else** (SCSS, an unknown shape, no or several entry files, a write error): no guessing; the exact line is printed as a warning, on every run until it's there.
+
+### jQuery / JavaScript
+
+No file modifications. The config command installs the package and prints the docs links via `src/helperMessages.js`, plus the stylesheet line (an `import` for bundlers, a `<link>` without one) unless the project already references it.
 
 ---
 
@@ -336,9 +347,10 @@ node tests/integration/test-install-commands.js
 node tests/integration/test-version-resolution.js
 node tests/integration/test-web-login.js
 node tests/integration/test-help.js
+node tests/integration/test-stylesheet.js
 ```
 
-`test-web-login.js` covers the browser sign-in, `--no-wait`, token reading, logout cancel and the licence check; `test-help.js` checks that every `--help` screen lists every option and the agent example.
+`test-stylesheet.js` builds small React, Vue, Next.js, Nuxt and plain JavaScript projects in temp folders and checks where the stylesheet goes (or that only the line is printed). `test-web-login.js` covers the browser sign-in, `--no-wait`, token reading, logout cancel and the licence check; `test-help.js` checks that every `--help` screen lists every option and the agent example.
 
 **What is tested:** The `installMobiscroll()` function is called directly with every combination of project type, Mobiscroll version, Angular version, React version, and package manager. The test verifies the generated install command string matches expected output.
 
@@ -346,7 +358,7 @@ node tests/integration/test-help.js
 
 **When to add tests:** Any change to install command logic requires new test cases. The matrix should cover at minimum: npm, yarn, pnpm × affected version range.
 
-**What is not tested:** File modification logic (Angular/Ionic config files), interactive prompts and the `start` command. The registry and API calls are covered with stubs in `test-web-login.js`.
+**What is not tested:** Angular/Ionic file modification logic, interactive prompts and the `start` command. The registry and API calls are covered with stubs in `test-web-login.js`.
 
 ---
 

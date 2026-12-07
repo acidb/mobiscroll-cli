@@ -6,6 +6,7 @@ const fs = require('fs');
 const utils = require('./src/utils.js');
 const configIonic = require('./src/configIonic.js').configIonic;
 const configAngular = require('./src/configAngular.js').configAngular;
+const configStylesheet = require('./src/configStylesheet.js');
 const chalk = require('chalk');
 const path = require('path');
 const helperMessages = require('./src/helperMessages.js');
@@ -237,6 +238,7 @@ function config(settings, callback) {
       configIonic(settings, callback);
       break;
     case 'react':
+      configStylesheet.addStylesheet(settings);
       helperMessages.reactHelp(
         settings.apiKey,
         settings.isLite,
@@ -244,30 +246,32 @@ function config(settings, callback) {
         settings.useScss,
         settings.mobiscrollVersion,
         utils.getSassLoader(settings.packageJson).syntax,
+        true,
       );
       if (callback) {
         callback();
       }
       break;
     case 'vue':
+      configStylesheet.addStylesheet(settings);
       helperMessages.vueHelp(
         settings.isNpmSource,
         settings.useScss,
         settings.mobiscrollVersion,
         utils.getSassLoader(settings.packageJson).syntax,
+        true,
       );
       if (callback) {
         callback();
       }
       break;
     case 'jquery':
-      helperMessages.jsHelp('jquery');
-      if (callback) {
-        callback();
-      }
-      break;
     case 'javascript':
-      helperMessages.jsHelp('javascript');
+      // no bundler to rely on: the line is only printed (with --no-npm, as before, nothing)
+      helperMessages.jsHelp(
+        projectType,
+        settings.isNpmSource === false ? undefined : { found: configStylesheet.findStylesheet(settings.currDir) },
+      );
       if (callback) {
         callback();
       }

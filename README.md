@@ -30,7 +30,7 @@ npm install -g @mobiscroll/cli
 mobiscroll config <type>
 ```
 
-Installs and configures Mobiscroll UI for the given framework (`angular`, `ionic`, `react`, `vue`, `jquery`, or `javascript`) in the current project.
+Installs and configures Mobiscroll UI for the given framework (`angular`, `ionic`, `react`, `vue`, `jquery`, or `javascript`) in the current project. It also adds the Mobiscroll stylesheet: for React and Vue to the app's entry (Vite, Create React App, Vue CLI, Next.js, Nuxt), unless the project already imports it; where it can't tell the entry, and for jQuery and JavaScript, it prints the line to add.
 
 If you're not signed in, the command signs you in first: it prints a sign-in link and a code; press Enter to open the link in your browser, and approve. On another device, open `mobiscroll.com/device` and type the code. Without a license, the CLI installs the trial; when your license doesn't cover the framework, it asks first (with `--yes` it installs it right away). After a trial install, it tells you whether your account's trial works: if you haven't started one, it links the page that starts it; if it has ended, how to extend it.
 

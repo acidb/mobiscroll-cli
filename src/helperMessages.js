@@ -10,7 +10,21 @@ function getStyleStatement(stylePath, useScss, scssSyntax) {
   return `import '${stylePath}';`;
 }
 
+/**
+ * The Mobiscroll stylesheet of a React, Vue, JavaScript or jQuery project, as imported from the installed package.
+ * With --no-npm the package was built from the downloaded files, whose stylesheet names carry the framework
+ * (mobiscroll.react.min.css). Shared by the help below and src/configStylesheet.js, so the two can't drift.
+ */
+function stylePath(framework, options) {
+  const opts = options || {};
+  const lite = framework === 'react' && opts.isLite ? '-lite' : '';
+  const local = opts.isNpmSource === false && (framework === 'react' || framework === 'vue') ? framework + '.' : '';
+  return `@mobiscroll/${framework}${lite}/dist/css/mobiscroll.${local}${opts.useScss ? 'scss' : 'min.css'}`;
+}
+
 module.exports = {
+  stylePath,
+  getStyleStatement,
   angularLazy: (isTrial, isLite, isStandalone, isWarning) => {
     const standaloneCode = `
     @Component({
@@ -47,33 +61,45 @@ module.exports = {
       console.log(standaloneCode);
     }
   },
-  jsHelp: (framework) => {
+  // stylesheet: { found } from src/configStylesheet.js findStylesheet() (whether the project already references one),
+  // or undefined (--no-npm: no styles line, as before)
+  jsHelp: (framework, stylesheet) => {
+    if (stylesheet) {
+      const cssPath = stylePath(framework);
+      if (stylesheet.found) {
+        console.log(`\n  The Mobiscroll stylesheet is already referenced in ${chalk.grey(stylesheet.found)}.`);
+      } else {
+        console.log(`\nNEXT STEP: add the Mobiscroll stylesheet once.`);
+        console.log(`  With a bundler, import it at your app's entry: ${chalk.bold.cyan(`import '${cssPath}';`)}`);
+        console.log(`  Without a bundler, link it in your HTML: ${chalk.bold.cyan(`<link rel="stylesheet" href="node_modules/${cssPath}">`)}`);
+      }
+    }
     console.log(`\nFind more information about the usage on the ` + terminalLink('documentation page:', `https://mobiscroll.com/docs/${framework}`));
     console.log(`\nFind usage examples on the ` + terminalLink('demo page:', `https://demo.mobiscroll.com/${framework}/eventcalendar/`) + '\n');
   },
-  vueHelp: (npmSource, useScss, version, scssSyntax) => {
-    const stylePath = `@mobiscroll/vue/dist/css/mobiscroll.${npmSource ? '' : 'vue.'}${useScss ? 'scss' : 'min.css'}`;
+  // skipStyle: the stylesheet was already handled (src/configStylesheet.js), so only the component import is shown
+  vueHelp: (npmSource, useScss, version, scssSyntax, skipStyle) => {
+    const cssPath = stylePath('vue', { isNpmSource: npmSource, useScss });
     console.log(
       `
 
 import { MbscEventcalendar } from '@mobiscroll/vue'; /* or import any other component */
-${getStyleStatement(stylePath, useScss, scssSyntax)}
+${skipStyle ? '' : getStyleStatement(cssPath, useScss, scssSyntax)}
         `
     );
 
     console.log(`\nFind more information about the usage on the ` + terminalLink('documentation page:', 'https://mobiscroll.com/docs/vue'));
     console.log(`\nFind usage examples on the ` + terminalLink('demo page:', 'https://demo.mobiscroll.com/vue/eventcalendar/') + '\n');
   },
-  reactHelp: (isTrial, isLite, npmSource, useScss, version, scssSyntax) => {
-    const stylePath = `@mobiscroll/react${isLite ? '-lite' : ''}/dist/css/mobiscroll.${npmSource ? '' : 'react.'}${
-      useScss ? 'scss' : 'min.css'
-    }`;
+  // skipStyle: the stylesheet was already handled (src/configStylesheet.js), so only the component import is shown
+  reactHelp: (isTrial, isLite, npmSource, useScss, version, scssSyntax, skipStyle) => {
+    const cssPath = stylePath('react', { isLite, isNpmSource: npmSource, useScss });
 
     if (semver.gte(version, '5.0.0-beta')) {
       console.log(
         `
 import { Eventcalendar } from '@mobiscroll/react'; /* or import any other component */
-${getStyleStatement(stylePath, useScss, scssSyntax)}
+${skipStyle ? '' : getStyleStatement(cssPath, useScss, scssSyntax)}
             `
       );
 
@@ -90,7 +116,7 @@ import mobiscroll from ` +
         `'@mobiscroll/react` +
         (isLite ? '-lite' : '') +
         `';
-      ${getStyleStatement(stylePath, useScss, scssSyntax)}
+      ${getStyleStatement(cssPath, useScss, scssSyntax)}
         `
       );
     }

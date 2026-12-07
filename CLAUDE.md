@@ -37,6 +37,7 @@ mobiscroll-cli/
 │   ├── utils.js               # Core helpers: run(), installMobiscroll(), API calls, file I/O, package manager detection
 │   ├── configAngular.js       # Angular-specific: app.module.ts, angular.json, SCSS, standalone components
 │   ├── configIonic.js         # Ionic variants: Angular/React/Vue, lazy loading, CSS copy scripts
+│   ├── configStylesheet.js    # React/Vue: adds the stylesheet import to the entry (or prints the line)
 │   ├── helperMessages.js      # Per-framework usage instructions printed after config
 │   ├── help.js                # The --help screens (option rows come from the registered options)
 │   ├── webLogin.js            # Browser sign-in (npm web login protocol on the registry), --no-wait, machine id
@@ -52,7 +53,8 @@ mobiscroll-cli/
         ├── test-install-commands.js  # 60+ scenario matrix for installMobiscroll()
         ├── test-version-resolution.js
         ├── test-web-login.js         # Browser sign-in, --no-wait, token reading, logout cancel
-        └── test-help.js              # Every --help screen lists every option and the agent example
+        ├── test-help.js              # Every --help screen lists every option and the agent example
+        └── test-stylesheet.js        # React/Vue/Next/Nuxt/JS temp projects: where the stylesheet goes
 ```
 
 ---
@@ -75,6 +77,7 @@ node tests/integration/test-install-commands.js
 node tests/integration/test-version-resolution.js
 node tests/integration/test-web-login.js
 node tests/integration/test-help.js
+node tests/integration/test-stylesheet.js
 
 # The registry is the `mbscNpmUrl` const at the top of src/utils.js.
 # To test against another registry (dev, or http://localhost:8081), change it there;
@@ -94,7 +97,7 @@ Before publishing: bump the version in `package.json` and update `CHANGELOG.md`.
 
 1. `mobiscroll.js` parses flags with `commander`, sets module-level variables (`isTrial`, `isLite`, `useScss`, `proxyUrl`, etc.)
 2. For `config`, it calls `utils.checkMbscNpmLogin()` to verify credentials, then calls the top-level `config()` function
-3. `config()` dispatches to `configAngular()`, `configIonic()`, or prints `helperMessages` for React/Vue/jQuery/JS
+3. `config()` dispatches to `configAngular()`, `configIonic()`, or (React/Vue) `configStylesheet.addStylesheet()` plus `helperMessages`; jQuery/JS only print `helperMessages`
 4. Framework config functions call `utils.installMobiscroll()` to build and run the npm/yarn/pnpm install command, then modify project files
 
 ### Key functions in `src/utils.js`
@@ -187,9 +190,10 @@ node tests/integration/test-install-commands.js
 node tests/integration/test-version-resolution.js
 node tests/integration/test-web-login.js
 node tests/integration/test-help.js
+node tests/integration/test-stylesheet.js
 ```
 
-`test-web-login.js` covers the browser sign-in, the token reading, the licence check and the trial status; `test-help.js` the `--help` screens. When changing install command logic, expand the test matrix to cover the new cases.
+`test-web-login.js` covers the browser sign-in, the token reading, the licence check and the trial status; `test-help.js` the `--help` screens; `test-stylesheet.js` the React/Vue stylesheet (temp projects, real files). When changing install command logic, expand the test matrix to cover the new cases.
 
 ---
 
@@ -239,7 +243,8 @@ When making a change, apply these rules to resolve ambiguity.
 
 - Angular → `src/configAngular.js`
 - Ionic (any sub-framework) → `src/configIonic.js`
-- React, Vue, jQuery, JavaScript → `helperMessages.js` only (no file modifications, just print instructions)
+- React, Vue → the stylesheet in `src/configStylesheet.js` (the only file they write: the entry's import, or Nuxt's `css` array; otherwise it prints the line), everything else printed by `helperMessages.js`
+- jQuery, JavaScript → `helperMessages.js` only (no file modifications, just print instructions, the stylesheet line included)
 
 **Should a new flag go in `mobiscroll.js` or `utils.js`?**
 
