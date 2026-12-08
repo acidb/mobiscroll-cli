@@ -5,6 +5,10 @@
 
 A command-line tool for installing and configuring [Mobiscroll UI](https://mobiscroll.com/) components in your project. It's for Mobiscroll UI only: Mobiscroll Connect (server-side calendar sync) has its own SDKs and doesn't use the CLI.
 
+## `npm install @mobiscroll/react` fails with a 404?
+
+The Mobiscroll UI packages (`@mobiscroll/react`, `@mobiscroll/angular`, `@mobiscroll/vue`, `@mobiscroll/javascript`, `@mobiscroll/jquery` and the others) aren't on the public npm registry, so `npm install` answers 404 (E404 Not Found) there. They're on Mobiscroll's own registry, which needs a sign-in. This CLI sets that up: `npx @mobiscroll/cli@latest config <framework>` (or `mobiscroll config <framework>`) signs you in, points `@mobiscroll` to Mobiscroll's registry in the project's `.npmrc`, and installs the package your account has (the trial or your license). The CLI itself is on the public registry.
+
 ## What is it?
 
 The Mobiscroll CLI automates the setup work that would otherwise be done by hand: authenticating with the Mobiscroll npm registry, installing the right package for your framework and license, and wiring up framework-specific configuration (module imports, `angular.json`, stylesheets, etc.).
