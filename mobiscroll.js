@@ -8,6 +8,7 @@ const configIonic = require('./src/configIonic.js').configIonic;
 const configAngular = require('./src/configAngular.js').configAngular;
 const configStylesheet = require('./src/configStylesheet.js');
 const configAiSetup = require('./src/configAiSetup.js');
+const frameworkSupport = require('./src/frameworkSupport.js');
 const chalk = require('chalk');
 const path = require('path');
 const helperMessages = require('./src/helperMessages.js');
@@ -278,6 +279,11 @@ function finishConfig(settings, data) {
   if (settings.useTrial && data) {
     utils.printTrialStatus(data);
   }
+  // below the framework's minimum for the installed Mobiscroll version: one warning (src/frameworkSupport.js)
+  const support = frameworkSupport.checkProject(settings);
+  if (support) {
+    printWarning(support.warning);
+  }
   configAiSetup.configStep(settings, { interactive: !isNonInteractive(), prompt: inquirer.prompt }).then((aiSetup) => {
     helperMessages.nextSteps({
       framework: settings.framework || settings.projectType,
@@ -289,6 +295,7 @@ function finishConfig(settings, data) {
       stylesheet: settings.stylesheet,
       manualSetup: settings.manualSetup,
       download: settings.download,
+      support,
       aiSetup,
     });
   });

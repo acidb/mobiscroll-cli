@@ -40,6 +40,7 @@ mobiscroll-cli/
 │   ├── configIonic.js         # Ionic variants: Angular/React/Vue, lazy loading, CSS copy scripts
 │   ├── configStylesheet.js    # React/Vue: adds the stylesheet import to the entry (or prints the line)
 │   ├── configAiSetup.js       # AI setup: Mobiscroll MCP server in .mcp.json/.cursor/.vscode, AGENTS.md note
+│   ├── frameworkSupport.js    # Minimum framework versions of Mobiscroll 5 and 6 (from the docs); config warns below them
 │   ├── helperMessages.js      # Per-framework usage instructions printed after config
 │   ├── help.js                # The --help screens (option rows come from the registered options)
 │   ├── webLogin.js            # Browser sign-in (npm web login protocol on the registry), --no-wait, machine id
@@ -58,6 +59,7 @@ mobiscroll-cli/
         ├── test-help.js              # Every --help screen lists every option and the agent example
         ├── test-stylesheet.js        # React/Vue/Next/Nuxt/JS temp projects: where the stylesheet goes
         ├── test-download.js          # A download in the project: config installs nothing from npm
+        ├── test-framework-support.js # The minimum framework versions (v5, v6) and the warning
         ├── test-next-steps.js        # The next-steps block that ends config (done, left, use, docs, examples)
         └── test-ai-setup.js          # AI setup: editor MCP configs, the AGENTS.md note, mobiscroll ai-setup
 ```
@@ -86,6 +88,7 @@ node tests/integration/test-stylesheet.js
 node tests/integration/test-next-steps.js
 node tests/integration/test-ai-setup.js
 node tests/integration/test-download.js
+node tests/integration/test-framework-support.js
 
 # The registry is the `mbscNpmUrl` const at the top of src/utils.js.
 # To test against another registry (dev, or http://localhost:8081), change it there;
@@ -107,7 +110,7 @@ Before publishing: bump the version in `package.json` and update `CHANGELOG.md`.
 2. For `config`, it calls `utils.checkMbscNpmLogin()` to verify credentials, then calls the top-level `config()` function
 3. `config()` dispatches to `configAngular()`, `configIonic()`, or (React/Vue) `configStylesheet.addStylesheet()` plus `helperMessages`; jQuery/JS only print `helperMessages`
 4. Framework config functions call `utils.installMobiscroll()` to build and run the npm/yarn/pnpm install command, then modify project files
-5. Every config flow ends in `finishConfig()` (`mobiscroll.js`): the trial status, the AI setup (`configStep()` in `src/configAiSetup.js`: asks in a terminal, runs with `--yes` / no terminal, skipped with `--skip-ai-setup` or `CI`), then `helperMessages.nextSteps()`. Config functions must call their callback on every path, also the manual ones, or the run ends without it. It's the same for a person and an agent: `isNonInteractive()` only tells whether the CLI may ask questions, not who reads the output.
+5. Every config flow ends in `finishConfig()` (`mobiscroll.js`): the trial status, the AI setup (`configStep()` in `src/configAiSetup.js`: asks in a terminal, runs with `--yes` / no terminal, skipped with `--skip-ai-setup` or `CI`), then the minimum-version warning (`frameworkSupport.checkProject()`, also a "Left" row), then `helperMessages.nextSteps()`. Config functions must call their callback on every path, also the manual ones, or the run ends without it. It's the same for a person and an agent: `isNonInteractive()` only tells whether the CLI may ask questions, not who reads the output.
 
 ### Key functions in `src/utils.js`
 
@@ -205,15 +208,17 @@ node tests/integration/test-stylesheet.js
 node tests/integration/test-next-steps.js
 node tests/integration/test-ai-setup.js
 node tests/integration/test-download.js
+node tests/integration/test-framework-support.js
 ```
 
-`test-web-login.js` covers the browser sign-in, the token reading, the licence check and the trial status; `test-help.js` the `--help` screens; `test-stylesheet.js` the React/Vue stylesheet (temp projects, real files); `test-next-steps.js` the block that ends `config`; `test-ai-setup.js` the AI setup; `test-download.js` a project with Mobiscroll from a download. When changing install command logic, expand the test matrix to cover the new cases.
+`test-web-login.js` covers the browser sign-in, the token reading, the licence check and the trial status; `test-help.js` the `--help` screens; `test-stylesheet.js` the React/Vue stylesheet (temp projects, real files); `test-next-steps.js` the block that ends `config`; `test-ai-setup.js` the AI setup; `test-download.js` a project with Mobiscroll from a download; `test-framework-support.js` the minimum framework versions. When changing install command logic, expand the test matrix to cover the new cases.
 
 ---
 
 ## Common Gotchas
 
 - **Framework versions come from `resolvePackageVersion()`** (`src/utils.js`), never from parsing `packageJson.dependencies[...]` directly. It handles `catalog:`, `npm:` aliases, ranges, dev/peer deps and `node_modules`; unresolvable versions warn and assume a modern version. Tests: `node tests/integration/test-version-resolution.js`.
+- **Minimum framework versions** live in `src/frameworkSupport.js`, copied from the "Supported versions" box of each framework's overview page in mobiscroll-docs (v6: `versioned_docs/version-6.3.0`, v5: `version-5.35.0`). Update them together. Only minimums: the docs' "up to" versions are tested versions, not limits.
 - **`process.env.HOME`** is explicitly set to `''` on Windows to fix the npm-login plugin — don't remove this line in `mobiscroll.js`.
 - **Monorepo detection** traverses up 5 directory levels; lock file checks use the monorepo root, not `currDir`.
 - **Standalone Angular components** (Angular 14+) skip `app.module.ts` modification; detection is via presence of `bootstrapApplication` in `main.ts`.

@@ -732,9 +732,9 @@ function getInstalledVersion(packageName, dirs) {
  * Looks in dependencies, devDependencies and peerDependencies, and understands ranges, npm: aliases,
  * `catalog:` specs (pnpm / yarn / bun) and falls back to the installed version in node_modules.
  * Returns null if the package is not found or its version can't be determined.
- * Prints a warning when the package is declared but its version can't be determined.
+ * Prints a warning when the package is declared but its version can't be determined (not with quiet).
  */
-function resolvePackageVersion(packageJson, packageName, currDir) {
+function resolvePackageVersion(packageJson, packageName, currDir, quiet) {
   const baseDir = currDir || process.cwd();
   const rootDir = findMonorepoRoot(baseDir);
   const spec = ['dependencies', 'devDependencies', 'peerDependencies']
@@ -751,7 +751,7 @@ function resolvePackageVersion(packageJson, packageName, currDir) {
     return installed;
   }
 
-  if (spec) {
+  if (spec && !quiet) {
     printWarning(
       `Could not determine the version of ${packageName} from "${spec}" in package.json. Assuming a current version of ${packageName}.`,
     );

@@ -71,6 +71,9 @@ function nextSteps(info) {
   if (info.manualSetup) {
     left.push('add the Mobiscroll module and the stylesheet by hand, as shown above');
   }
+  if (info.support) {
+    left.push(info.support.left);
+  }
 
   const ai = info.aiSetup;
   let aiRow = null;
