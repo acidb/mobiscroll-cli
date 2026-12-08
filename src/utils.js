@@ -494,6 +494,8 @@ function browserLogin(useGlobalNpmrc, proxy, options) {
       noWait: !!options.noWait,
       // A person in a terminal opens the browser with Enter; agents and --yes get it opened right away
       askFirst: options.nonInteractive === false,
+      // config --trial: the approve page offers only the person (a team npm user can't have a trial)
+      trial: !!options.trial,
     })
     .then((result) => {
       if (result.pending) {
@@ -503,6 +505,9 @@ function browserLogin(useGlobalNpmrc, proxy, options) {
         // --no-wait: the user asked the CLI to stop here. Exit once the output is written (stdout can be a pipe).
         process.stdout.write('', () => process.exit(0));
         return new Promise(() => {});
+      }
+      if (options.onSignIn) {
+        options.onSignIn(result); // config: whether the approval started the trial (result.trial)
       }
       npmLogin.saveToken(result.token, mbscNpmUrl, '@mobiscroll', useGlobalNpmrc ? undefined : path.resolve(process.cwd(), '.npmrc'));
       console.log(`  Logged in as ${result.username}`);
@@ -944,22 +949,36 @@ function findMonorepoRoot(currDir) {
 
 /**
  * After the trial package is installed: whether it will work. The registry's licence check returns the account's trial
- * (Trial: 'active' / 'expired' / 'none', TrialValid: its end); the trial package only runs with an active trial
- * ("Trial not found" without one). Nothing is printed when the registry doesn't send it (an older registry, or the
- * api.mobiscroll.com fallback).
+ * (Trial: 'active' / 'expired' / 'none', TrialValid: its end) and whether the account is a team npm user (NpmUser); the
+ * trial package only runs with an active trial ("Trial not found" without one). SignInTrial: 'starting' when this run's
+ * approval opened the person's trial starter in the browser (an account with no licence and no trial; the trial starts
+ * in that tab, so the registry can still say 'none' here). Nothing is printed when the registry doesn't send Trial (an
+ * older registry, or the api.mobiscroll.com fallback), unless the trial is starting.
  */
 function printTrialStatus(data) {
-  if (!data || !data.Trial) {
+  if (!data) {
     return;
   }
   const end = data.TrialValid
     ? new Date(data.TrialValid).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
     : '';
-  if (data.Trial === 'none') {
+  const starter = chalk.gray('https://mobiscroll.com/accounttrialstarter');
+  if (data.NpmUser && data.Trial !== 'active') {
+    // A trial installed as the team npm user (approved as the team, or its secret): it can't have a trial
     printWarning(
-      `Your account hasn't started a free trial yet, so the trial package will show "Trial not found" in your app. Start the trial (sign in with the same account): ${chalk.gray(
-        'https://mobiscroll.com/accounttrialstarter',
-      )}, then reload your app. Already started it? Your app works right away; this message can still show here for a few minutes.`,
+      `You're signed in as your team's npm user, which can't have a free trial, so the trial package will show "Trial not found" in your app. Trials run on your personal account: run ${chalk.gray(
+        cliCommand() + ' login',
+      )}, choose Myself on the approve page, then run this command again.`,
+    );
+  } else if (data.SignInTrial === 'starting' && data.Trial !== 'active') {
+    printFeedback(
+      `Your free trial starts in the browser tab the approval opened. If your app shows "Trial not found", start it here (sign in with the same account): ${starter}`,
+    );
+  } else if (!data.Trial) {
+    return;
+  } else if (data.Trial === 'none') {
+    printWarning(
+      `Your account hasn't started a free trial yet, so the trial package will show "Trial not found" in your app. Start the trial (sign in with the same account): ${starter}, then reload your app. Already started it? Your app works right away; this message can still show here for a few minutes.`,
     );
   } else if (data.Trial === 'expired') {
     printWarning(
@@ -1046,6 +1065,8 @@ module.exports = {
    */
   checkMbscNpmLogin: (isTrial, useGlobalNpmrc, proxy, framework, installVersion, callback, options) => {
     options = options || {};
+    // A browser sign-in in this run: whether its approval opened the person's trial starter (trial: 'starting')
+    let signIn = null;
     printFeedback('Checking logged in status...');
     // check if the user is already logged in
     runCommand('npm whoami --registry=' + mbscNpmUrl + (proxy ? ' --proxy ' + proxy : ''), false, true)
@@ -1057,7 +1078,11 @@ module.exports = {
             return userName;
           }
           console.log(`  Logging in to the Mobiscroll NPM registry...`);
-          return login(useGlobalNpmrc, proxy, Object.assign({}, options, { framework }));
+          return login(
+            useGlobalNpmrc,
+            proxy,
+            Object.assign({}, options, { framework, trial: isTrial, onSignIn: (result) => (signIn = result) }),
+          );
         },
         (err) => {
           console.log('Login error' + err);
@@ -1068,6 +1093,10 @@ module.exports = {
 
         function installHandler(data) {
           const instVersion = installVersion || data.LatestVersion;
+          // For printTrialStatus: the approval in this run opened the person's trial starter (agent_operations/0090)
+          if (data && signIn && signIn.trial) {
+            data.SignInTrial = signIn.trial;
+          }
 
           if (data.HasAccess === false && data.License !== '') {
             if (data.License === 'complete') {

@@ -645,6 +645,88 @@ const cases = [
     },
   },
   {
+    name: 'trial sign-in: --trial sends trial: true, and the approval\'s "starting" comes back (agent_operations/0090)',
+    run: () => {
+      answers = [
+        { status: 200, data: { loginUrl: 'https://mobiscroll.com/cli/approve/abc', doneUrl: 'https://npm.mobiscroll.com/-/v1/done/xyz', code: 'WDJB-MJHT' } },
+        { status: 200, data: { token: 'T-TRIAL', username: 'anna@acme.com', trial: 'starting' } },
+      ];
+      return webLogin
+        .webLogin({ registryUrl: 'https://npm.mobiscroll.com', openBrowser: false, cliVersion: '9.9.9', trial: true })
+        .then((result) => {
+          assert.strictEqual(requests[0].data.trial, true, 'the flag is sent');
+          assert.strictEqual(result.trial, 'starting');
+          reset();
+          answers = [
+            { status: 200, data: { loginUrl: 'https://mobiscroll.com/cli/approve/abc', doneUrl: 'https://npm.mobiscroll.com/-/v1/done/xyz', code: 'WDJB-MJHT' } },
+            // an older registry, or any other value: nothing
+            { status: 200, data: { token: 'T-PLAIN', username: 'anna@acme.com', trial: 'requested' } },
+          ];
+          return webLogin.webLogin({ registryUrl: 'https://npm.mobiscroll.com', openBrowser: false, cliVersion: '9.9.9' });
+        })
+        .then((result) => {
+          assert.strictEqual(requests[0].data.trial, undefined, 'no flag without --trial');
+          assert.strictEqual(result.trial, undefined);
+        });
+    },
+  },
+  {
+    name: 'config --trial: the sign-in carries the flag, and the licence check data gets SignInTrial',
+    run: () => {
+      const project = path.join(tmpRoot, 'trial-signin-project');
+      fs.mkdirSync(project, { recursive: true });
+      const cwd = process.cwd();
+      process.chdir(project);
+      answers = [
+        { status: 200, data: { loginUrl: 'https://mobiscroll.com/cli/approve/abc', doneUrl: utils.npmUrl + '/-/v1/done/xyz', code: 'WDJB-MJHT' } },
+        { status: 200, data: { token: 'T-TRIAL', username: 'anna@acme.com', trial: 'starting' } },
+        // the licence check: no licence, and the trial not readable yet (it starts in the tab)
+        { status: 200, data: { HasAccess: false, License: '', TrialCode: 'abc', Trial: 'none', TrialValid: null } },
+      ];
+      return new Promise((resolve) => {
+        utils.checkMbscNpmLogin(true, false, undefined, 'react', undefined, (userName, useTrial, data) => resolve(data), {
+          nonInteractive: true,
+        });
+      }).then(
+        (data) => {
+          process.chdir(cwd);
+          assert.strictEqual(requests[0].url, utils.npmUrl + '/-/v1/login');
+          assert.strictEqual(requests[0].data.trial, true, 'the sign-in says it is a trial install');
+          assert.strictEqual(data.SignInTrial, 'starting');
+          printed.length = 0;
+          utils.printTrialStatus(data);
+          const out = printed.join('\n');
+          assert.ok(out.indexOf('starts in the browser tab the approval opened') !== -1, out);
+          assert.ok(out.indexOf("hasn't started a free trial") === -1, 'not reported as never started');
+          assert.ok(out.indexOf('T-TRIAL') === -1, 'token never printed');
+        },
+        (err) => {
+          process.chdir(cwd);
+          throw err;
+        },
+      );
+    },
+  },
+  {
+    name: 'trial status: signed in as the team npm user says to sign in as yourself',
+    run: () => {
+      utils.printTrialStatus({ Trial: 'none', TrialValid: null, NpmUser: true });
+      const out = printed.join('\n');
+      assert.ok(out.indexOf("team's npm user, which can't have a free trial") !== -1, out);
+      assert.ok(out.indexOf('mobiscroll login') !== -1 && out.indexOf('choose Myself') !== -1, out);
+      assert.ok(out.indexOf('accounttrialstarter') === -1, 'no trial starter: it would start nothing for the team user');
+    },
+  },
+  {
+    name: 'trial status: a starting trial that already reads active just gives its end',
+    run: () => {
+      utils.printTrialStatus({ Trial: 'active', TrialValid: '2027-03-08T12:00:00.000Z', SignInTrial: 'starting' });
+      const out = printed.join('\n');
+      assert.ok(out.indexOf('active until March 8, 2027') !== -1, out);
+      assert.ok(out.indexOf('browser tab') === -1, out);
+    },
+  },
+  {
     name: 'trial status: nothing when the registry does not send it (older registry, api/access fallback)',
     run: () => {
       utils.printTrialStatus({ HasAccess: false, License: '', TrialCode: 'abc' });

@@ -300,6 +300,8 @@ function finishConfig(settings, data) {
       isNpmSource: settings.isNpmSource,
       useTrial: settings.useTrial,
       trial: data && data.Trial,
+      trialStarting: !!(data && data.SignInTrial === 'starting'),
+      npmUser: !!(data && data.NpmUser),
       stylesheet: settings.stylesheet,
       manualSetup: settings.manualSetup,
       download: settings.download,

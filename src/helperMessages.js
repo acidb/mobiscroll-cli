@@ -36,7 +36,9 @@ const USE_LINE = {
  *   stylesheet: the result of configStylesheet.addStylesheet / the JS check ({ status, file, line, link }) or undefined
  *   when the framework's own config handled it (Angular, Ionic), manualSetup: Angular's module couldn't be added,
  *   aiSetup: configAiSetup.runAiSetup's result ({ written, present, manual }), or { skipped: 'flag' | 'ci' | 'declined' },
- *   cliCommand: how to run the CLI again (utils.cliCommand()), default mobiscroll }
+ *   cliCommand: how to run the CLI again (utils.cliCommand()), default mobiscroll,
+ *   trialStarting: this run's approval opened the person's trial starter (the licence check's SignInTrial),
+ *   npmUser: signed in as a team npm user, which can't have a trial }
  */
 function nextSteps(info) {
   const fw = info.framework;
@@ -89,7 +91,13 @@ function nextSteps(info) {
     aiRow = 'skipped; run ' + cli + ' ai-setup any time to add the MCP server and the AGENTS.md note';
   }
 
-  if (info.useTrial && info.trial === 'none') {
+  if (info.useTrial && info.npmUser && info.trial !== 'active') {
+    left.push('sign in as yourself (a team npm user has no trial): ' + cli + ' login, choose Myself, then run this command again');
+  } else if (info.useTrial && info.trialStarting && info.trial !== 'active') {
+    left.push(
+      'your free trial starts in the browser tab the approval opened; if the app shows "Trial not found": https://mobiscroll.com/accounttrialstarter',
+    );
+  } else if (info.useTrial && info.trial === 'none') {
     left.push('start the free trial (same account): https://mobiscroll.com/accounttrialstarter');
   } else if (info.useTrial && info.trial === 'expired') {
     left.push('the free trial has ended: write to support@mobiscroll.com to extend it');

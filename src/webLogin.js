@@ -179,11 +179,15 @@ function openOnEnter(url, input) {
 /**
  * Signs in through the browser.
  * @param {{ registryUrl: string, proxy: object|undefined, openBrowser: boolean, cliVersion: string, noWait: boolean,
- *   askFirst: boolean, input: object|undefined }} options
+ *   askFirst: boolean, input: object|undefined, trial: boolean|undefined }} options
  * noWait: start the sign-in (or check the pending one) and return { pending: true } instead of waiting for the approval;
  * askFirst: a person in a terminal: print the link and open the browser only when they press Enter (input, default
  * process.stdin). Otherwise (agents, --yes) the browser opens right away, with a text saying a person must approve.
- * @returns {Promise<{ token: string, username: string, tokensUrl: string|undefined } | { pending: true }>}
+ * trial: the command installs the trial (config --trial): the registry marks the sign-in, and the approve page then
+ * offers only the person, since a team npm user can't have a trial.
+ * @returns {Promise<{ token: string, username: string, tokensUrl: string|undefined, trial: string|undefined } | { pending: true }>}
+ * trial: 'starting' when the approval opened the person's trial starter in the browser (an account with no licence
+ * and no trial), so the trial is being started there.
  */
 function webLogin(options) {
   const requestBase = {
@@ -198,7 +202,12 @@ function webLogin(options) {
 
   function result(done, loginUrl) {
     if (done.status === 200 && done.data && done.data.token) {
-      return { token: done.data.token, username: done.data.username || '', tokensUrl: tokensUrlFrom(loginUrl) };
+      return {
+        token: done.data.token,
+        username: done.data.username || '',
+        tokensUrl: tokensUrlFrom(loginUrl),
+        trial: done.data.trial === 'starting' ? 'starting' : undefined,
+      };
     }
     if (done.status === 403) {
       throw new Error('The sign-in was denied on the website.');
@@ -272,7 +281,7 @@ function webLogin(options) {
       Object.assign({}, requestBase, {
         method: 'post',
         url: options.registryUrl + '/-/v1/login',
-        data: { hostname: os.hostname(), machineId: getMachineId() },
+        data: Object.assign({ hostname: os.hostname(), machineId: getMachineId() }, options.trial ? { trial: true } : {}),
       }),
     ).then((resp) => {
       if (resp.status === 429) {

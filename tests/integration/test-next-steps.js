@@ -133,5 +133,16 @@ test('AI setup skipped (--skip-ai-setup, or No): how to add it later; in CI: not
   assert.ok(!block({ framework: 'react', aiSetup: { skipped: 'ci' } }).includes('ai-setup'));
 });
 
+test('trial: starting in the approval\'s tab, or a team npm user: their own Left row (agent_operations/0090)', () => {
+  const starting = block({ framework: 'react', version: '6.3.0', useTrial: true, trial: 'none', trialStarting: true });
+  assert.ok(line(starting, 'Left:').includes('your free trial starts in the browser tab the approval opened'), starting);
+  assert.ok(!starting.includes('start the free trial (same account)'), starting);
+  const active = block({ framework: 'react', version: '6.3.0', useTrial: true, trial: 'active', trialStarting: true });
+  assert.ok(!active.includes('Left:'), active);
+  const team = block({ framework: 'jquery', version: '6.3.0', useTrial: true, trial: 'none', npmUser: true });
+  assert.ok(line(team, 'Left:').includes('sign in as yourself (a team npm user has no trial): mobiscroll login, choose Myself'), team);
+  assert.ok(!team.includes('accounttrialstarter'), team);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
