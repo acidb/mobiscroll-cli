@@ -41,9 +41,10 @@ function below(version, min) {
  * @param {string} mobiscrollVersion the installed Mobiscroll version (or major)
  * @param {{ framework?: string, typescript?: string }} versions the project's versions; a missing one isn't checked
  * @param {string} [type] the config type for the command line (ionic stays ionic), default: framework
+ * @param {string} [cli] how to run the CLI (utils.cliCommand(): `mobiscroll`, or the npx form), default: mobiscroll
  * @returns {{ warning: string, left: string } | null}
  */
-function checkSupport(framework, mobiscrollVersion, versions, type) {
+function checkSupport(framework, mobiscrollVersion, versions, type, cli) {
   const v = semver.coerce(mobiscrollVersion);
   const major = v && (v.major >= 6 ? 6 : v.major === 5 ? 5 : null);
   const rule = major && MINIMUMS[major][framework];
@@ -73,7 +74,7 @@ function checkSupport(framework, mobiscrollVersion, versions, type) {
     !(versions.framework && below(versions.framework, rule5.min)) &&
     !(rule5.typescript && versions.typescript && below(versions.typescript, rule5.typescript))
   ) {
-    v5 = `mobiscroll config ${type || framework} --version 5`;
+    v5 = `${cli || 'mobiscroll'} config ${type || framework} --version 5`;
   }
 
   return {
@@ -102,6 +103,7 @@ function checkProject(settings) {
     settings.mobiscrollVersion,
     { framework: read(PACKAGES[framework]), typescript: read('typescript') },
     settings.projectType,
+    utils.cliCommand(),
   );
 }
 

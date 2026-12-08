@@ -24,6 +24,14 @@ It supports:
 npm install -g @mobiscroll/cli
 ```
 
+Or run it without installing, with npx (it comes with npm). `@latest` gets the newest CLI every time:
+
+```bash
+npx @mobiscroll/cli@latest config react
+```
+
+In a terminal npx asks once before it downloads the CLI; without a terminal (an AI agent, CI) it doesn't ask. Under npx, the commands the CLI prints name `npx @mobiscroll/cli@latest` instead of `mobiscroll`.
+
 ## Usage
 
 ```bash

@@ -35,10 +35,12 @@ const USE_LINE = {
  *   version, isLite, isNpmSource, useTrial, trial: the registry's Trial ('none' | 'expired' | 'active' | undefined),
  *   stylesheet: the result of configStylesheet.addStylesheet / the JS check ({ status, file, line, link }) or undefined
  *   when the framework's own config handled it (Angular, Ionic), manualSetup: Angular's module couldn't be added,
- *   aiSetup: configAiSetup.runAiSetup's result ({ written, present, manual }), or { skipped: 'flag' | 'ci' | 'declined' } }
+ *   aiSetup: configAiSetup.runAiSetup's result ({ written, present, manual }), or { skipped: 'flag' | 'ci' | 'declined' },
+ *   cliCommand: how to run the CLI again (utils.cliCommand()), default mobiscroll }
  */
 function nextSteps(info) {
   const fw = info.framework;
+  const cli = info.cliCommand || 'mobiscroll'; // under npx: npx @mobiscroll/cli@latest
   const pkg = `@mobiscroll/${fw}${info.isLite ? '-lite' : ''}`;
   const done = [];
   const left = [];
@@ -46,9 +48,9 @@ function nextSteps(info) {
   if (info.download) {
     // a download in the project: config installed nothing (no package, no stylesheet, no project changes)
     done.push(`found Mobiscroll from a download (${info.download}), installed nothing from npm`);
-    left.push('to switch to npm: remove the downloaded Mobiscroll files, then run mobiscroll config ' + fw + ' again');
+    left.push('to switch to npm: remove the downloaded Mobiscroll files, then run ' + cli + ' config ' + fw + ' again');
     if (info.download.indexOf('package.json') !== 0) {
-      left.push('to keep the download as a local package: mobiscroll config ' + fw + ' --no-npm');
+      left.push('to keep the download as a local package: ' + cli + ' config ' + fw + ' --no-npm');
     }
   } else if (info.isNpmSource === false) {
     done.push('configured the downloaded Mobiscroll package');
@@ -84,7 +86,7 @@ function nextSteps(info) {
     }
     (ai.manual || []).forEach((m) => left.push(`add the Mobiscroll MCP server to ${m.file} by hand, as shown above`));
   } else if (ai && (ai.skipped === 'flag' || ai.skipped === 'declined')) {
-    aiRow = 'skipped; run mobiscroll ai-setup any time to add the MCP server and the AGENTS.md note';
+    aiRow = 'skipped; run ' + cli + ' ai-setup any time to add the MCP server and the AGENTS.md note';
   }
 
   if (info.useTrial && info.trial === 'none') {

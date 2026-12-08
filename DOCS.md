@@ -101,7 +101,8 @@ mobiscroll-cli/
         ├── test-next-steps.js
         ├── test-ai-setup.js
         ├── test-download.js
-        └── test-framework-support.js
+        ├── test-framework-support.js
+        └── test-npx.js
 ```
 
 **One-line role for each key file:**
@@ -171,6 +172,8 @@ This forces `inquirer`'s transitive dependency `external-editor` to use a patche
 ---
 
 ## Commands reference
+
+Every command also runs without an install: `npx @mobiscroll/cli@latest <command>`. Under npx, `utils.cliCommand()` makes the commands the CLI prints name that form, and the update check (`checkUpdate`) says to use `@latest` instead of offering `npm install -g`.
 
 ### `mobiscroll config <type>`
 
@@ -378,9 +381,10 @@ node tests/integration/test-next-steps.js
 node tests/integration/test-ai-setup.js
 node tests/integration/test-download.js
 node tests/integration/test-framework-support.js
+node tests/integration/test-npx.js
 ```
 
-`test-framework-support.js` checks the minimum framework versions of Mobiscroll 5 and 6 (each framework at and below its minimum, TypeScript, the `--version 5` hint, Ionic's command, the next-steps row). `test-download.js` checks that a project with Mobiscroll from a download (`mobiscroll.*.min.js`, or a `file:` @mobiscroll dependency) is found, ignoring `node_modules` and build folders, and runs `mobiscroll config` on one: no sign-in, nothing installed, exit 0, the AI setup and the next steps. `test-ai-setup.js` checks the AI setup in temp projects (each editor's file, merging, an existing entry, a file with comments, the note created / updated / skipped) and runs `mobiscroll ai-setup` itself. `test-next-steps.js` checks the block that ends `config` (done, left, use, docs, examples) for each framework and outcome. `test-stylesheet.js` builds small React, Vue, Next.js, Nuxt and plain JavaScript projects in temp folders and checks where the stylesheet goes (or that only the line is printed). `test-web-login.js` covers the browser sign-in, `--no-wait`, token reading, logout cancel and the licence check; `test-help.js` checks that every `--help` screen lists every option and the agent example.
+`test-npx.js` checks the CLI run by npx: the npx form (`npx @mobiscroll/cli@latest`) in the commands it prints, and an update check that never installs globally (a copy of the CLI in a `_npx` folder, a fake `npm`); its last test packs the CLI and runs it through the real npx (needs the public registry, skipped without it). `test-framework-support.js` checks the minimum framework versions of Mobiscroll 5 and 6 (each framework at and below its minimum, TypeScript, the `--version 5` hint, Ionic's command, the next-steps row). `test-download.js` checks that a project with Mobiscroll from a download (`mobiscroll.*.min.js`, or a `file:` @mobiscroll dependency) is found, ignoring `node_modules` and build folders, and runs `mobiscroll config` on one: no sign-in, nothing installed, exit 0, the AI setup and the next steps. `test-ai-setup.js` checks the AI setup in temp projects (each editor's file, merging, an existing entry, a file with comments, the note created / updated / skipped) and runs `mobiscroll ai-setup` itself. `test-next-steps.js` checks the block that ends `config` (done, left, use, docs, examples) for each framework and outcome. `test-stylesheet.js` builds small React, Vue, Next.js, Nuxt and plain JavaScript projects in temp folders and checks where the stylesheet goes (or that only the line is printed). `test-web-login.js` covers the browser sign-in, `--no-wait`, token reading, logout cancel and the licence check; `test-help.js` checks that every `--help` screen lists every option and the agent example.
 
 **What is tested:** The `installMobiscroll()` function is called directly with every combination of project type, Mobiscroll version, Angular version, React version, and package manager. The test verifies the generated install command string matches expected output.
 

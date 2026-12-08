@@ -60,6 +60,7 @@ mobiscroll-cli/
         ├── test-stylesheet.js        # React/Vue/Next/Nuxt/JS temp projects: where the stylesheet goes
         ├── test-download.js          # A download in the project: config installs nothing from npm
         ├── test-framework-support.js # The minimum framework versions (v5, v6) and the warning
+        ├── test-npx.js               # Run by npx: the npx form in the output, no global install; the real npx (network)
         ├── test-next-steps.js        # The next-steps block that ends config (done, left, use, docs, examples)
         └── test-ai-setup.js          # AI setup: editor MCP configs, the AGENTS.md note, mobiscroll ai-setup
 ```
@@ -89,6 +90,7 @@ node tests/integration/test-next-steps.js
 node tests/integration/test-ai-setup.js
 node tests/integration/test-download.js
 node tests/integration/test-framework-support.js
+node tests/integration/test-npx.js
 
 # The registry is the `mbscNpmUrl` const at the top of src/utils.js.
 # To test against another registry (dev, or http://localhost:8081), change it there;
@@ -209,9 +211,10 @@ node tests/integration/test-next-steps.js
 node tests/integration/test-ai-setup.js
 node tests/integration/test-download.js
 node tests/integration/test-framework-support.js
+node tests/integration/test-npx.js
 ```
 
-`test-web-login.js` covers the browser sign-in, the token reading, the licence check and the trial status; `test-help.js` the `--help` screens; `test-stylesheet.js` the React/Vue stylesheet (temp projects, real files); `test-next-steps.js` the block that ends `config`; `test-ai-setup.js` the AI setup; `test-download.js` a project with Mobiscroll from a download; `test-framework-support.js` the minimum framework versions. When changing install command logic, expand the test matrix to cover the new cases.
+`test-web-login.js` covers the browser sign-in, the token reading, the licence check and the trial status; `test-help.js` the `--help` screens; `test-stylesheet.js` the React/Vue stylesheet (temp projects, real files); `test-next-steps.js` the block that ends `config`; `test-ai-setup.js` the AI setup; `test-download.js` a project with Mobiscroll from a download; `test-framework-support.js` the minimum framework versions; `test-npx.js` the CLI run by npx (its last test packs the CLI and runs the real npx; skipped without network). When changing install command logic, expand the test matrix to cover the new cases.
 
 ---
 
@@ -219,6 +222,7 @@ node tests/integration/test-framework-support.js
 
 - **Framework versions come from `resolvePackageVersion()`** (`src/utils.js`), never from parsing `packageJson.dependencies[...]` directly. It handles `catalog:`, `npm:` aliases, ranges, dev/peer deps and `node_modules`; unresolvable versions warn and assume a modern version. Tests: `node tests/integration/test-version-resolution.js`.
 - **Minimum framework versions** live in `src/frameworkSupport.js`, copied from the "Supported versions" box of each framework's overview page in mobiscroll-docs (v6: `versioned_docs/version-6.3.0`, v5: `version-5.35.0`). Update them together. Only minimums: the docs' "up to" versions are tested versions, not limits.
+- **Commands in the output use `utils.cliCommand()`**, never a literal `mobiscroll ...`: run by npx (`npx @mobiscroll/cli@latest`, the CLI in npx's `_npx` cache) there is no `mobiscroll` command, and an agent copies what it reads. `helperMessages` gets it as `info.cliCommand`. The help screens' examples stay `mobiscroll`. Under npx the update check never runs `npm install -g`.
 - **`process.env.HOME`** is explicitly set to `''` on Windows to fix the npm-login plugin — don't remove this line in `mobiscroll.js`.
 - **Monorepo detection** traverses up 5 directory levels; lock file checks use the monorepo root, not `currDir`.
 - **Standalone Angular components** (Angular 14+) skip `app.module.ts` modification; detection is via presence of `bootstrapApplication` in `main.ts`.

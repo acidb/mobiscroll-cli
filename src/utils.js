@@ -514,8 +514,8 @@ function browserLogin(useGlobalNpmrc, proxy, options) {
     })
     .catch((err) => {
       printError(
-        `Sign-in failed. ${err.message}\n\nRun ${chalk.gray('mobiscroll login')} to try again. Teams logging in with the team npm user's secret can use ${chalk.gray(
-          'mobiscroll login --password',
+        `Sign-in failed. ${err.message}\n\nRun ${chalk.gray(cliCommand() + ' login')} to try again. Teams logging in with the team npm user's secret can use ${chalk.gray(
+          cliCommand() + ' login --password',
         )}.`,
       );
     });
@@ -890,6 +890,14 @@ function findProjectFile(currDir, options) {
  * installs). The npm package's own copies are in node_modules, which is never scanned.
  * @returns {string|null} the file found, or 'package.json (@mobiscroll/x: file:...)'
  */
+/**
+ * How to run this CLI again, for the commands it prints: under npx (its cache, `_npx` in the path) there is no
+ * `mobiscroll` command, so the output names `npx @mobiscroll/cli@latest` instead. dir: for tests, defaults to this file's.
+ */
+function cliCommand(dir) {
+  return /[\\/]_npx[\\/]/.test(dir || __dirname) ? 'npx @mobiscroll/cli@latest' : 'mobiscroll';
+}
+
 function findDownloadedMobiscroll(currDir, packageJson) {
   const deps = Object.assign({}, packageJson && packageJson.devDependencies, packageJson && packageJson.dependencies);
   const local = Object.keys(deps).find((name) => name.indexOf('@mobiscroll/') === 0 && /^file:|\.tgz$/.test(String(deps[name])));
@@ -966,6 +974,7 @@ function printTrialStatus(data) {
 
 module.exports = {
   printTrialStatus,
+  cliCommand,
   checkTypescriptVersion: (packageJson) => {
     var version = (packageJson.devDependencies ? packageJson.devDependencies.typescript : '') || packageJson.dependencies.typescript;
 
@@ -1125,7 +1134,7 @@ module.exports = {
                   // A personal token works for installs: warn, but don't stop (no password prompt anymore)
                   printWarning(
                     `Your team installs through its team NPM user, but you are signed in as ${userName}. To switch, run ${chalk.gray(
-                      'mobiscroll login',
+                      cliCommand() + ' login',
                     )} and pick the team NPM user on the approve page.`,
                   );
                 } else {

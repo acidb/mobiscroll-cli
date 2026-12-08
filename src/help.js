@@ -43,6 +43,7 @@ module.exports = {
       ),
       section('Options', optionRows(program)),
       examples(['mobiscroll config react', `mobiscroll config react --yes --no-wait   ${agentExample}`]),
+      'Without installing the CLI: npx @mobiscroll/cli@latest config react',
       'Run mobiscroll <command> --help for its options.',
       `Learn more: ${docsUrl}\n`,
     ].join('\n'),

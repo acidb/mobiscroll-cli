@@ -62,7 +62,15 @@ function checkUpdate(proxy) {
       if (npmCliVersion) {
         npmCliVersion = npmCliVersion.trim();
 
-        if (localCliVersion != npmCliVersion && isNonInteractive()) {
+        if (localCliVersion != npmCliVersion && utils.cliCommand() !== 'mobiscroll') {
+          // run by npx from its cache: never install globally, the npx command with @latest is the update
+          printWarning(
+            `This is the Mobiscroll CLI ${localCliVersion} from npx's cache; the newest is ${npmCliVersion}. To use it, run the command with ${chalk.gray(
+              utils.cliCommand(),
+            )}.`,
+          );
+          resolve();
+        } else if (localCliVersion != npmCliVersion && isNonInteractive()) {
           printWarning(
             `The Mobiscroll CLI has an update available (${localCliVersion} => ${npmCliVersion}). To install it, run ${chalk.gray(
               'npm install -g @mobiscroll/cli@latest',
@@ -113,7 +121,7 @@ function notLoggedInFeedback() {
       `${chalk.yellow(
         'Please Note:',
       )} If you are logged in globally you will have to use the -g/--global flag with this command.\n\nUsage: ${chalk.gray(
-        'mobiscroll logout -g',
+        utils.cliCommand() + ' logout -g',
       )}`,
     );
   }
@@ -297,6 +305,7 @@ function finishConfig(settings, data) {
       download: settings.download,
       support,
       aiSetup,
+      cliCommand: utils.cliCommand(),
     });
   });
 }
@@ -529,7 +538,7 @@ Done. Now run:
 
 function handleStart(type, name) {
   if (!name && isNonInteractive()) {
-    utils.printError(`Pass a project name: ${chalk.gray(`mobiscroll start ${type || '<type>'} <name>`)}`);
+    utils.printError(`Pass a project name: ${chalk.gray(`${utils.cliCommand()} start ${type || '<type>'} <name>`)}`);
   } else if (!name) {
     inquirer
       .prompt([
@@ -554,7 +563,7 @@ function handleConfig(projectType) {
   if (!projectType) {
     printWarning(
       'Please specify the project type. [ionic, angular, javascript, jquery, react, vue] \n\nFor more information please run the ' +
-        chalk.gray('mobiscroll config --help') +
+        chalk.gray(utils.cliCommand() + ' config --help') +
         ' command.',
     );
     return;
