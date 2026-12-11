@@ -4,7 +4,6 @@ const chalk = require('chalk');
 const path = require('path');
 const semver = require('semver');
 const helperMessages = require('./helperMessages.js');
-const terminalLink = require('terminal-link');
 const printWarning = utils.printWarning;
 
 function updateAngularJsonWithCss(settings) {
@@ -95,6 +94,10 @@ function angularConfig(settings, callback) {
           `Couldn't identify the necessary modules/components where Mobiscroll resources should be included. In this case, manual inclusion is required. Please follow the instructions below:\n`,
         );
         helperMessages.angularLazy(false, false, false, true);
+        settings.manualSetup = true;
+        if (callback) {
+          callback();
+        }
         return;
       }
     }
@@ -109,10 +112,11 @@ function angularConfig(settings, callback) {
 
     helperMessages.angularLazy(false, false, false, true);
     console.log('\n 2. Include the stylesheet into your application from the following location: ' + chalk.grey(cssFile) + '\n');
-    console.log(
-      `\nFind more information about the usage on the ` + terminalLink('documentation page:', `https://mobiscroll.com/docs/angular`),
-    );
-    console.log(`\nFind usage examples on the ` + terminalLink('Demo page:', 'https://demo.mobiscroll.com/angular/eventcalendar/') + '\n');
+    // the docs and the examples are in the next-steps block that follows
+    settings.manualSetup = true;
+    if (callback) {
+      callback();
+    }
     return;
   } else if (settings.useScss) {
     updateGlobalScss(

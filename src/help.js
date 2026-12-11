@@ -3,10 +3,10 @@
 // command (flags + description), so a new option shows up in the help without touching this file.
 // Only builds strings: no output, no side effects.
 
-const docsUrl = 'https://mobiscroll.com/docs/react/core-concepts/cli';
+const docsUrl = 'https://mobiscroll.com/docs/tooling/cli';
 // The commands are registered with optional arguments ([types]) so a missing one gets a friendly message;
 // the help shows what they need
-const usages = { config: 'config <type>', start: 'start <type> <name>' };
+const usages = { config: 'config <type>', start: 'start <type> <name>', 'ai-setup': 'ai-setup [type]' };
 const agentExample ='# AI agents: show the printed link and code, then rerun';
 
 function rows(list) {
@@ -43,6 +43,7 @@ module.exports = {
       ),
       section('Options', optionRows(program)),
       examples(['mobiscroll config react', `mobiscroll config react --yes --no-wait   ${agentExample}`]),
+      'Without installing the CLI: npx @mobiscroll/cli@latest config react',
       'Run mobiscroll <command> --help for its options.',
       `Learn more: ${docsUrl}\n`,
     ].join('\n'),
@@ -53,7 +54,11 @@ module.exports = {
       cmd._description.trim(),
       'Types: angular, ionic, javascript, jquery, react, vue\n',
       section('Options', optionRows(cmd, '-g, -y')),
-      examples(['mobiscroll config angular --scss', `mobiscroll config react --yes --no-wait   ${agentExample}`]),
+      examples([
+        'mobiscroll config angular --scss',
+        'mobiscroll config react --skip-ai-setup   # no MCP server, no AGENTS.md note',
+        `mobiscroll config react --yes --no-wait   ${agentExample}`,
+      ]),
     ].join('\n'),
 
   login: (cmd) =>
@@ -62,6 +67,27 @@ module.exports = {
       cmd._description.trim() + '\n',
       section('Options', optionRows(cmd, '-g, -y')),
       examples(['mobiscroll login', `mobiscroll login --yes --no-wait   ${agentExample}`]),
+    ].join('\n'),
+
+  aiSetup: (cmd) =>
+    [
+      'Usage: mobiscroll ai-setup [type] [options]\n',
+      cmd._description.trim(),
+      'Type: angular, ionic, javascript, jquery, react, vue (optional: detected from package.json)\n',
+      section(
+        'What it writes',
+        rows([
+          ['.mcp.json', 'Claude Code: the Mobiscroll MCP server (when .claude, CLAUDE.md or .mcp.json is there)'],
+          ['.cursor/mcp.json', 'Cursor: the same (when .cursor is there)'],
+          ['.vscode/mcp.json', 'VS Code / GitHub Copilot: the same (when .vscode is there)'],
+          ['AGENTS.md', 'A note for AI agents: the docs (llms.txt) and the MCP server; also in CLAUDE.md if there is one'],
+        ]),
+      ),
+      'Other settings in these files are kept; a run again changes nothing. mobiscroll config runs this at its end:',
+      'it asks first in a terminal, runs right away with --yes or without a terminal, and is skipped with',
+      '--skip-ai-setup or in CI.\n',
+      section('Options', optionRows(cmd)),
+      examples(['mobiscroll ai-setup', 'mobiscroll ai-setup react']),
     ].join('\n'),
 
   logout: (cmd) =>

@@ -1,6 +1,6 @@
 {
   "name": "@mobiscroll/cli",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Installs and configures Mobiscroll UI components (Angular, Ionic, React, Vue, JavaScript, jQuery) from the Mobiscroll npm registry",
   "keywords": [
     "mobiscroll",
@@ -15,7 +15,7 @@
     "vue",
     "jquery"
   ],
-  "homepage": "https://mobiscroll.com/",
+  "homepage": "https://mobiscroll.com/docs/tooling/cli",
   "license": "Apache-2.0",
   "main": "index.js",
   "author": {

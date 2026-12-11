@@ -494,6 +494,8 @@ function browserLogin(useGlobalNpmrc, proxy, options) {
       noWait: !!options.noWait,
       // A person in a terminal opens the browser with Enter; agents and --yes get it opened right away
       askFirst: options.nonInteractive === false,
+      // config --trial: the approve page offers only the person (a team npm user can't have a trial)
+      trial: !!options.trial,
     })
     .then((result) => {
       if (result.pending) {
@@ -503,6 +505,9 @@ function browserLogin(useGlobalNpmrc, proxy, options) {
         // --no-wait: the user asked the CLI to stop here. Exit once the output is written (stdout can be a pipe).
         process.stdout.write('', () => process.exit(0));
         return new Promise(() => {});
+      }
+      if (options.onSignIn) {
+        options.onSignIn(result); // config: whether the approval started the trial (result.trial)
       }
       npmLogin.saveToken(result.token, mbscNpmUrl, '@mobiscroll', useGlobalNpmrc ? undefined : path.resolve(process.cwd(), '.npmrc'));
       console.log(`  Logged in as ${result.username}`);
@@ -514,8 +519,8 @@ function browserLogin(useGlobalNpmrc, proxy, options) {
     })
     .catch((err) => {
       printError(
-        `Sign-in failed. ${err.message}\n\nRun ${chalk.gray('mobiscroll login')} to try again. Teams logging in with the team npm user's secret can use ${chalk.gray(
-          'mobiscroll login --password',
+        `Sign-in failed. ${err.message}\n\nRun ${chalk.gray(cliCommand() + ' login')} to try again. Teams logging in with the team npm user's secret can use ${chalk.gray(
+          cliCommand() + ' login --password',
         )}.`,
       );
     });
@@ -732,9 +737,9 @@ function getInstalledVersion(packageName, dirs) {
  * Looks in dependencies, devDependencies and peerDependencies, and understands ranges, npm: aliases,
  * `catalog:` specs (pnpm / yarn / bun) and falls back to the installed version in node_modules.
  * Returns null if the package is not found or its version can't be determined.
- * Prints a warning when the package is declared but its version can't be determined.
+ * Prints a warning when the package is declared but its version can't be determined (not with quiet).
  */
-function resolvePackageVersion(packageJson, packageName, currDir) {
+function resolvePackageVersion(packageJson, packageName, currDir, quiet) {
   const baseDir = currDir || process.cwd();
   const rootDir = findMonorepoRoot(baseDir);
   const spec = ['dependencies', 'devDependencies', 'peerDependencies']
@@ -751,7 +756,7 @@ function resolvePackageVersion(packageJson, packageName, currDir) {
     return installed;
   }
 
-  if (spec) {
+  if (spec && !quiet) {
     printWarning(
       `Could not determine the version of ${packageName} from "${spec}" in package.json. Assuming a current version of ${packageName}.`,
     );
@@ -821,6 +826,92 @@ function getScssLoadStatement(packageJson, stylesheetPath, currDir) {
   return `${getSassLoader(packageJson, currDir).syntax} "${stylesheetPath}";`;
 }
 
+// Folders a project scan never enters: dependencies, git, build output and caches
+const SCAN_SKIP_DIRS = new Set([
+  'node_modules',
+  '.git',
+  'dist',
+  'build',
+  'out',
+  'www',
+  'coverage',
+  '.angular',
+  '.next',
+  '.nuxt',
+  '.output',
+  '.svelte-kit',
+]);
+const SCAN_MAX_DEPTH = 6;
+const SCAN_MAX_FILES = 3000;
+
+/**
+ * The first file in the project (relative to currDir, with forward slashes) that matches, or null.
+ * Skips node_modules, .git and the build folders, at most 6 levels deep and 3000 candidate files.
+ * @param {string} currDir
+ * @param {{ candidate: (name: string) => boolean, match?: (fullPath: string) => boolean, skipDir?: (name: string) => boolean }} options
+ *   candidate: which file names count (and are counted); match: a further check (the default: any candidate);
+ *   skipDir: more folders to leave out
+ */
+function findProjectFile(currDir, options) {
+  const match = options.match || (() => true);
+  const skipDir = options.skipDir || (() => false);
+  let seen = 0;
+
+  function walk(dir, depth) {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch (e) {
+      return null;
+    }
+    for (const entry of entries) {
+      if (seen >= SCAN_MAX_FILES) {
+        return null;
+      }
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (depth < SCAN_MAX_DEPTH && !SCAN_SKIP_DIRS.has(entry.name) && !skipDir(entry.name)) {
+          const found = walk(full, depth + 1);
+          if (found) {
+            return found;
+          }
+        }
+      } else if (entry.isFile() && options.candidate(entry.name)) {
+        seen++;
+        if (match(full)) {
+          return path.relative(currDir, full).split(path.sep).join('/');
+        }
+      }
+    }
+    return null;
+  }
+
+  return walk(currDir, 0);
+}
+
+/**
+ * Mobiscroll from a download in the project, or null: a mobiscroll.*.min.js file (the download packages' bundles,
+ * e.g. src/lib/mobiscroll/js/mobiscroll.react.min.js), or an @mobiscroll package from a local file (what --no-npm
+ * installs). The npm package's own copies are in node_modules, which is never scanned.
+ * @returns {string|null} the file found, or 'package.json (@mobiscroll/x: file:...)'
+ */
+/**
+ * How to run this CLI again, for the commands it prints: under npx (its cache, `_npx` in the path) there is no
+ * `mobiscroll` command, so the output names `npx @mobiscroll/cli@latest` instead. dir: for tests, defaults to this file's.
+ */
+function cliCommand(dir) {
+  return /[\\/]_npx[\\/]/.test(dir || __dirname) ? 'npx @mobiscroll/cli@latest' : 'mobiscroll';
+}
+
+function findDownloadedMobiscroll(currDir, packageJson) {
+  const deps = Object.assign({}, packageJson && packageJson.devDependencies, packageJson && packageJson.dependencies);
+  const local = Object.keys(deps).find((name) => name.indexOf('@mobiscroll/') === 0 && /^file:|\.tgz$/.test(String(deps[name])));
+  if (local) {
+    return `package.json (${local}: ${deps[local]})`;
+  }
+  return findProjectFile(currDir, { candidate: (name) => /^mobiscroll\.[\w.-]+\.min\.js$/i.test(name) });
+}
+
 function findMonorepoRoot(currDir) {
   const maxLevels = 5;
   let currentDir = currDir || process.cwd();
@@ -858,22 +949,36 @@ function findMonorepoRoot(currDir) {
 
 /**
  * After the trial package is installed: whether it will work. The registry's licence check returns the account's trial
- * (Trial: 'active' / 'expired' / 'none', TrialValid: its end); the trial package only runs with an active trial
- * ("Trial not found" without one). Nothing is printed when the registry doesn't send it (an older registry, or the
- * api.mobiscroll.com fallback).
+ * (Trial: 'active' / 'expired' / 'none', TrialValid: its end) and whether the account is a team npm user (NpmUser); the
+ * trial package only runs with an active trial ("Trial not found" without one). SignInTrial: 'starting' when this run's
+ * approval opened the person's trial starter in the browser (an account with no licence and no trial; the trial starts
+ * in that tab, so the registry can still say 'none' here). Nothing is printed when the registry doesn't send Trial (an
+ * older registry, or the api.mobiscroll.com fallback), unless the trial is starting.
  */
 function printTrialStatus(data) {
-  if (!data || !data.Trial) {
+  if (!data) {
     return;
   }
   const end = data.TrialValid
     ? new Date(data.TrialValid).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
     : '';
-  if (data.Trial === 'none') {
+  const starter = chalk.gray('https://mobiscroll.com/accounttrialstarter');
+  if (data.NpmUser && data.Trial !== 'active') {
+    // A trial installed as the team npm user (approved as the team, or its secret): it can't have a trial
     printWarning(
-      `Your account hasn't started a free trial yet, so the trial package will show "Trial not found" in your app. Start the trial (sign in with the same account): ${chalk.gray(
-        'https://mobiscroll.com/accounttrialstarter',
-      )}, then reload your app. Already started it? Your app works right away; this message can still show here for a few minutes.`,
+      `You're signed in as your team's npm user, which can't have a free trial, so the trial package will show "Trial not found" in your app. Trials run on your personal account: run ${chalk.gray(
+        cliCommand() + ' login',
+      )}, choose Myself on the approve page, then run this command again.`,
+    );
+  } else if (data.SignInTrial === 'starting' && data.Trial !== 'active') {
+    printFeedback(
+      `Your free trial starts in the browser tab the approval opened. If your app shows "Trial not found", start it here (sign in with the same account): ${starter}`,
+    );
+  } else if (!data.Trial) {
+    return;
+  } else if (data.Trial === 'none') {
+    printWarning(
+      `Your account hasn't started a free trial yet, so the trial package will show "Trial not found" in your app. Start the trial (sign in with the same account): ${starter}, then reload your app. Already started it? Your app works right away; this message can still show here for a few minutes.`,
     );
   } else if (data.Trial === 'expired') {
     printWarning(
@@ -888,6 +993,7 @@ function printTrialStatus(data) {
 
 module.exports = {
   printTrialStatus,
+  cliCommand,
   checkTypescriptVersion: (packageJson) => {
     var version = (packageJson.devDependencies ? packageJson.devDependencies.typescript : '') || packageJson.dependencies.typescript;
 
@@ -959,6 +1065,8 @@ module.exports = {
    */
   checkMbscNpmLogin: (isTrial, useGlobalNpmrc, proxy, framework, installVersion, callback, options) => {
     options = options || {};
+    // A browser sign-in in this run: whether its approval opened the person's trial starter (trial: 'starting')
+    let signIn = null;
     printFeedback('Checking logged in status...');
     // check if the user is already logged in
     runCommand('npm whoami --registry=' + mbscNpmUrl + (proxy ? ' --proxy ' + proxy : ''), false, true)
@@ -970,7 +1078,11 @@ module.exports = {
             return userName;
           }
           console.log(`  Logging in to the Mobiscroll NPM registry...`);
-          return login(useGlobalNpmrc, proxy, Object.assign({}, options, { framework }));
+          return login(
+            useGlobalNpmrc,
+            proxy,
+            Object.assign({}, options, { framework, trial: isTrial, onSignIn: (result) => (signIn = result) }),
+          );
         },
         (err) => {
           console.log('Login error' + err);
@@ -981,6 +1093,10 @@ module.exports = {
 
         function installHandler(data) {
           const instVersion = installVersion || data.LatestVersion;
+          // For printTrialStatus: the approval in this run opened the person's trial starter (agent_operations/0090)
+          if (data && signIn && signIn.trial) {
+            data.SignInTrial = signIn.trial;
+          }
 
           if (data.HasAccess === false && data.License !== '') {
             if (data.License === 'complete') {
@@ -1047,7 +1163,7 @@ module.exports = {
                   // A personal token works for installs: warn, but don't stop (no password prompt anymore)
                   printWarning(
                     `Your team installs through its team NPM user, but you are signed in as ${userName}. To switch, run ${chalk.gray(
-                      'mobiscroll login',
+                      cliCommand() + ' login',
                     )} and pick the team NPM user on the approve page.`,
                   );
                 } else {
@@ -1289,4 +1405,6 @@ module.exports = {
   getSassLoader,
   getScssLoadStatement,
   findMonorepoRoot,
+  findProjectFile,
+  findDownloadedMobiscroll,
 };

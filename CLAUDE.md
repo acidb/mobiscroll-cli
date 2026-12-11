@@ -8,6 +8,7 @@
 
 - `mobiscroll config <type>` — installs Mobiscroll UI packages and configures the project (agents: `--yes --no-wait`)
 - `mobiscroll login` / `logout` — browser sign-in (or `--password`), credentials in `.npmrc` / `.yarnrc.yml`; logout also cancels the token on the registry
+- `mobiscroll ai-setup [type]` — the Mobiscroll MCP server in the project's editor configs and a note in AGENTS.md (also the last step of `config`; `--skip-ai-setup`)
 - `mobiscroll start <type> [name]` — clones a Mobiscroll starter/demo project
 
 **Supported framework types:** `angular`, `ionic`, `react`, `vue`, `jquery`, `javascript`
@@ -37,6 +38,9 @@ mobiscroll-cli/
 │   ├── utils.js               # Core helpers: run(), installMobiscroll(), API calls, file I/O, package manager detection
 │   ├── configAngular.js       # Angular-specific: app.module.ts, angular.json, SCSS, standalone components
 │   ├── configIonic.js         # Ionic variants: Angular/React/Vue, lazy loading, CSS copy scripts
+│   ├── configStylesheet.js    # React/Vue: adds the stylesheet import to the entry (or prints the line)
+│   ├── configAiSetup.js       # AI setup: Mobiscroll MCP server in .mcp.json/.cursor/.vscode, AGENTS.md note
+│   ├── frameworkSupport.js    # Minimum framework versions of Mobiscroll 5 and 6 (from the docs); config warns below them
 │   ├── helperMessages.js      # Per-framework usage instructions printed after config
 │   ├── help.js                # The --help screens (option rows come from the registered options)
 │   ├── webLogin.js            # Browser sign-in (npm web login protocol on the registry), --no-wait, machine id
@@ -52,7 +56,13 @@ mobiscroll-cli/
         ├── test-install-commands.js  # 60+ scenario matrix for installMobiscroll()
         ├── test-version-resolution.js
         ├── test-web-login.js         # Browser sign-in, --no-wait, token reading, logout cancel
-        └── test-help.js              # Every --help screen lists every option and the agent example
+        ├── test-help.js              # Every --help screen lists every option and the agent example
+        ├── test-stylesheet.js        # React/Vue/Next/Nuxt/JS temp projects: where the stylesheet goes
+        ├── test-download.js          # A download in the project: config installs nothing from npm
+        ├── test-framework-support.js # The minimum framework versions (v5, v6) and the warning
+        ├── test-npx.js               # Run by npx: the npx form in the output, no global install; the real npx (network)
+        ├── test-next-steps.js        # The next-steps block that ends config (done, left, use, docs, examples)
+        └── test-ai-setup.js          # AI setup: editor MCP configs, the AGENTS.md note, mobiscroll ai-setup
 ```
 
 ---
@@ -75,6 +85,12 @@ node tests/integration/test-install-commands.js
 node tests/integration/test-version-resolution.js
 node tests/integration/test-web-login.js
 node tests/integration/test-help.js
+node tests/integration/test-stylesheet.js
+node tests/integration/test-next-steps.js
+node tests/integration/test-ai-setup.js
+node tests/integration/test-download.js
+node tests/integration/test-framework-support.js
+node tests/integration/test-npx.js
 
 # The registry is the `mbscNpmUrl` const at the top of src/utils.js.
 # To test against another registry (dev, or http://localhost:8081), change it there;
@@ -94,8 +110,9 @@ Before publishing: bump the version in `package.json` and update `CHANGELOG.md`.
 
 1. `mobiscroll.js` parses flags with `commander`, sets module-level variables (`isTrial`, `isLite`, `useScss`, `proxyUrl`, etc.)
 2. For `config`, it calls `utils.checkMbscNpmLogin()` to verify credentials, then calls the top-level `config()` function
-3. `config()` dispatches to `configAngular()`, `configIonic()`, or prints `helperMessages` for React/Vue/jQuery/JS
+3. `config()` dispatches to `configAngular()`, `configIonic()`, or (React/Vue) `configStylesheet.addStylesheet()` plus `helperMessages`; jQuery/JS only print `helperMessages`
 4. Framework config functions call `utils.installMobiscroll()` to build and run the npm/yarn/pnpm install command, then modify project files
+5. Every config flow ends in `finishConfig()` (`mobiscroll.js`): the trial status, the AI setup (`configStep()` in `src/configAiSetup.js`: asks in a terminal, runs with `--yes` / no terminal, skipped with `--skip-ai-setup` or `CI`), then the minimum-version warning (`frameworkSupport.checkProject()`, also a "Left" row), then `helperMessages.nextSteps()`. Config functions must call their callback on every path, also the manual ones, or the run ends without it. It's the same for a person and an agent: `isNonInteractive()` only tells whether the CLI may ask questions, not who reads the output.
 
 ### Key functions in `src/utils.js`
 
@@ -104,6 +121,8 @@ Before publishing: bump the version in `package.json` and update `CHANGELOG.md`.
 | `run(cmd, silent, returnOutput, ignoreError)`                | Wraps `child_process.exec` as a Promise                         |
 | `installMobiscroll(settings, callback)`                      | Builds the full install command string, runs it                 |
 | `checkMbscNpmLogin(...)`                                     | Signs in (browser, or `--password`) if needed, then checks the licence on the registry (Mobiscroll API as fallback) |
+| `findDownloadedMobiscroll(dir, packageJson)`                | A `mobiscroll.*.min.js` file or a `file:` @mobiscroll dependency; `config` then installs nothing from npm |
+| `findProjectFile(dir, options)`                              | The project scan (skips node_modules and build folders); also used by the stylesheet check |
 | `findMonorepoRoot(dir)`                                      | Traverses up to 5 levels looking for workspace root             |
 | `testPnpm(dir)` / `testYarn(dir)`                            | Detects package manager from lock files                         |
 | `getMainAngularVersion(packageJson)`                         | Returns major Angular version from dependencies                 |
@@ -187,15 +206,24 @@ node tests/integration/test-install-commands.js
 node tests/integration/test-version-resolution.js
 node tests/integration/test-web-login.js
 node tests/integration/test-help.js
+node tests/integration/test-stylesheet.js
+node tests/integration/test-next-steps.js
+node tests/integration/test-ai-setup.js
+node tests/integration/test-download.js
+node tests/integration/test-framework-support.js
+node tests/integration/test-npx.js
 ```
 
-`test-web-login.js` covers the browser sign-in, the token reading, the licence check and the trial status; `test-help.js` the `--help` screens. When changing install command logic, expand the test matrix to cover the new cases.
+`test-web-login.js` covers the browser sign-in, the token reading, the licence check and the trial status; `test-help.js` the `--help` screens; `test-stylesheet.js` the React/Vue stylesheet (temp projects, real files); `test-next-steps.js` the block that ends `config`; `test-ai-setup.js` the AI setup; `test-download.js` a project with Mobiscroll from a download; `test-framework-support.js` the minimum framework versions; `test-npx.js` the CLI run by npx (its last test packs the CLI and runs the real npx; skipped without network). When changing install command logic, expand the test matrix to cover the new cases.
 
 ---
 
 ## Common Gotchas
 
 - **Framework versions come from `resolvePackageVersion()`** (`src/utils.js`), never from parsing `packageJson.dependencies[...]` directly. It handles `catalog:`, `npm:` aliases, ranges, dev/peer deps and `node_modules`; unresolvable versions warn and assume a modern version. Tests: `node tests/integration/test-version-resolution.js`.
+- **Minimum framework versions** live in `src/frameworkSupport.js`, copied from the "Supported versions" box of each framework's overview page in mobiscroll-docs (v6: `versioned_docs/version-6.3.0`, v5: `version-5.35.0`). Update them together. Only minimums: the docs' "up to" versions are tested versions, not limits.
+- **Commands in the output use `utils.cliCommand()`**, never a literal `mobiscroll ...`: run by npx (`npx @mobiscroll/cli@latest`, the CLI in npx's `_npx` cache) there is no `mobiscroll` command, and an agent copies what it reads. `helperMessages` gets it as `info.cliCommand`. The help screens' examples stay `mobiscroll`. Under npx the update check never runs `npm install -g`.
+- **The trial and the browser sign-in span three repos** (mobiscroll-web `agent_operations/0090_cli-trial-approve.md`): `config --trial` sends `trial: true` with the sign-in, so the approve page offers only the person (a team npm user can't have a trial); when the approval opened the person's trial starter, the registry's done answer carries `trial: 'starting'`, which reaches `printTrialStatus` and the next steps as `data.SignInTrial`. The trial starts in the browser tab, so the licence check can still say `none`: the CLI goes by the flag.
 - **`process.env.HOME`** is explicitly set to `''` on Windows to fix the npm-login plugin — don't remove this line in `mobiscroll.js`.
 - **Monorepo detection** traverses up 5 directory levels; lock file checks use the monorepo root, not `currDir`.
 - **Standalone Angular components** (Angular 14+) skip `app.module.ts` modification; detection is via presence of `bootstrapApplication` in `main.ts`.
@@ -239,7 +267,8 @@ When making a change, apply these rules to resolve ambiguity.
 
 - Angular → `src/configAngular.js`
 - Ionic (any sub-framework) → `src/configIonic.js`
-- React, Vue, jQuery, JavaScript → `helperMessages.js` only (no file modifications, just print instructions)
+- React, Vue → the stylesheet in `src/configStylesheet.js` (the only file they write: the entry's import, or Nuxt's `css` array; otherwise it prints the line); the rest is in the next-steps block
+- jQuery, JavaScript → no file modifications; `configStylesheet.checkStylesheet()` finds whether the stylesheet is there, and the next-steps block names the line
 
 **Should a new flag go in `mobiscroll.js` or `utils.js`?**
 

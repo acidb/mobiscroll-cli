@@ -6,6 +6,9 @@ const fs = require('fs');
 const utils = require('./src/utils.js');
 const configIonic = require('./src/configIonic.js').configIonic;
 const configAngular = require('./src/configAngular.js').configAngular;
+const configStylesheet = require('./src/configStylesheet.js');
+const configAiSetup = require('./src/configAiSetup.js');
+const frameworkSupport = require('./src/frameworkSupport.js');
 const chalk = require('chalk');
 const path = require('path');
 const helperMessages = require('./src/helperMessages.js');
@@ -34,6 +37,7 @@ var startIoncVesrion = '';
 var isYes = false;
 var usePasswordLogin = false;
 var useNoWait = false;
+var skipAiSetup = false;
 
 process.env.HOME = process.env.HOME || ''; // fix npm-cli-login plugin on windows
 
@@ -58,7 +62,15 @@ function checkUpdate(proxy) {
       if (npmCliVersion) {
         npmCliVersion = npmCliVersion.trim();
 
-        if (localCliVersion != npmCliVersion && isNonInteractive()) {
+        if (localCliVersion != npmCliVersion && utils.cliCommand() !== 'mobiscroll') {
+          // run by npx from its cache: never install globally, the npx command with @latest is the update
+          printWarning(
+            `This is the Mobiscroll CLI ${localCliVersion} from npx's cache; the newest is ${npmCliVersion}. To use it, run the command with ${chalk.gray(
+              utils.cliCommand(),
+            )}.`,
+          );
+          resolve();
+        } else if (localCliVersion != npmCliVersion && isNonInteractive()) {
           printWarning(
             `The Mobiscroll CLI has an update available (${localCliVersion} => ${npmCliVersion}). To install it, run ${chalk.gray(
               'npm install -g @mobiscroll/cli@latest',
@@ -109,7 +121,7 @@ function notLoggedInFeedback() {
       `${chalk.yellow(
         'Please Note:',
       )} If you are logged in globally you will have to use the -g/--global flag with this command.\n\nUsage: ${chalk.gray(
-        'mobiscroll logout -g',
+        utils.cliCommand() + ' logout -g',
       )}`,
     );
   }
@@ -210,6 +222,10 @@ function handleNoWait() {
   useNoWait = true;
 }
 
+function handleSkipAiSetup() {
+  skipAiSetup = true;
+}
+
 function config(settings, callback) {
   var packageJson = settings.packageJson;
 
@@ -237,42 +253,91 @@ function config(settings, callback) {
       configIonic(settings, callback);
       break;
     case 'react':
-      helperMessages.reactHelp(
-        settings.apiKey,
-        settings.isLite,
-        settings.isNpmSource,
-        settings.useScss,
-        settings.mobiscrollVersion,
-        utils.getSassLoader(settings.packageJson).syntax,
-      );
-      if (callback) {
-        callback();
-      }
-      break;
     case 'vue':
-      helperMessages.vueHelp(
-        settings.isNpmSource,
-        settings.useScss,
-        settings.mobiscrollVersion,
-        utils.getSassLoader(settings.packageJson).syntax,
-      );
+      // the stylesheet; the component import, the docs and the examples are in the next-steps block (finishConfig)
+      settings.stylesheet = configStylesheet.addStylesheet(settings);
       if (callback) {
         callback();
       }
       break;
     case 'jquery':
-      helperMessages.jsHelp('jquery');
+    case 'javascript': {
+      // no bundler to rely on: nothing is written, the next-steps block names the line (with --no-npm: nothing)
+      if (settings.isNpmSource !== false) {
+        settings.stylesheet = configStylesheet.checkStylesheet(settings);
+      }
       if (callback) {
         callback();
       }
       break;
-    case 'javascript':
-      helperMessages.jsHelp('javascript');
-      if (callback) {
-        callback();
-      }
-      break;
+    }
   }
+}
+
+/**
+ * The end of `mobiscroll config`, once: whether the installed trial will work, the AI setup, then the next-steps block
+ * (the same for a person and an agent: which one reads the output can't be told reliably). data: the licence check's
+ * answer, if any.
+ */
+function finishConfig(settings, data) {
+  if (settings.finished) {
+    return; // some Ionic paths call back more than once
+  }
+  settings.finished = true;
+  if (settings.useTrial && data) {
+    utils.printTrialStatus(data);
+  }
+  // below the framework's minimum for the installed Mobiscroll version: one warning (src/frameworkSupport.js)
+  const support = frameworkSupport.checkProject(settings);
+  if (support) {
+    printWarning(support.warning);
+  }
+  configAiSetup.configStep(settings, { interactive: !isNonInteractive(), prompt: inquirer.prompt }).then((aiSetup) => {
+    helperMessages.nextSteps({
+      framework: settings.framework || settings.projectType,
+      version: settings.mobiscrollVersion,
+      isLite: settings.isLite,
+      isNpmSource: settings.isNpmSource,
+      useTrial: settings.useTrial,
+      trial: data && data.Trial,
+      trialStarting: !!(data && data.SignInTrial === 'starting'),
+      npmUser: !!(data && data.NpmUser),
+      stylesheet: settings.stylesheet,
+      manualSetup: settings.manualSetup,
+      download: settings.download,
+      support,
+      aiSetup,
+      cliCommand: utils.cliCommand(),
+    });
+  });
+}
+
+/** `mobiscroll ai-setup [framework]`: the AI setup on its own. Running it is the answer, so it never asks. */
+function handleAiSetup(type) {
+  const currDir = process.cwd();
+  const packageJsonLocation = path.resolve(currDir, 'package.json');
+  let packageJson = null;
+  try {
+    packageJson = fs.existsSync(packageJsonLocation) ? JSON.parse(fs.readFileSync(packageJsonLocation, 'utf8')) : null;
+  } catch (e) {
+    packageJson = null;
+  }
+  const types = ['angular', 'ionic', 'javascript', 'jquery', 'react', 'vue'];
+  if (type && types.indexOf(type) === -1) {
+    printWarning(`Unknown type: ${type}. Use one of: ${types.join(', ')}, or leave it out to detect it from package.json.`);
+    process.exitCode = 1;
+    return;
+  }
+  // Ionic: the note names the framework underneath
+  const framework = type && type !== 'ionic' ? type : configAiSetup.detectFramework(packageJson);
+  const result = configAiSetup.runAiSetup({ currDir, framework });
+  printFeedback(
+    result.manual.length
+      ? 'AI setup done, with the steps above left to do by hand.'
+      : result.written.length
+        ? 'AI setup done. Restart your AI coding agent or editor so it loads the Mobiscroll MCP server.'
+        : 'AI setup: everything was already in place.',
+  );
 }
 
 function cloneProject(url, type, framework, name, newAppLocation, gitOptions, callback) {
@@ -475,7 +540,7 @@ Done. Now run:
 
 function handleStart(type, name) {
   if (!name && isNonInteractive()) {
-    utils.printError(`Pass a project name: ${chalk.gray(`mobiscroll start ${type || '<type>'} <name>`)}`);
+    utils.printError(`Pass a project name: ${chalk.gray(`${utils.cliCommand()} start ${type || '<type>'} <name>`)}`);
   } else if (!name) {
     inquirer
       .prompt([
@@ -500,7 +565,7 @@ function handleConfig(projectType) {
   if (!projectType) {
     printWarning(
       'Please specify the project type. [ionic, angular, javascript, jquery, react, vue] \n\nFor more information please run the ' +
-        chalk.gray('mobiscroll config --help') +
+        chalk.gray(utils.cliCommand() + ' config --help') +
         ' command.',
     );
     return;
@@ -532,6 +597,20 @@ function handleConfig(projectType) {
 
     printFeedback('Mobiscroll configuration started.');
 
+    // Mobiscroll from a download: the npm package would be a second copy, so nothing is installed (no sign-in either).
+    // The AI setup and the next steps still run. --no-npm is the download flow itself, so it isn't checked there.
+    if (isLite || isNpmSource) {
+      const download = utils.findDownloadedMobiscroll(currDir, packageJson);
+      if (download) {
+        printWarning(
+          `Mobiscroll is already in this project from a download: ${download}.\n` +
+            'config installs the npm package, which would add a second copy, so nothing was installed from npm.',
+        );
+        finishConfig({ projectType, currDir, packageJsonLocation, packageJson, isNpmSource, isLite, framework, skipAiSetup, download });
+        return;
+      }
+    }
+
     if (isLite) {
       utils.installMobiscrollLite(projectType, mobiscrollVersion, function () {
         let configObject = {
@@ -544,9 +623,12 @@ function handleConfig(projectType) {
           apiKey: '',
           isLite,
           useScss,
+          framework,
+          mobiscrollVersion,
+          skipAiSetup,
         };
 
-        config(configObject);
+        config(configObject, () => finishConfig(configObject));
       });
     } else if (isNpmSource) {
       utils.checkMbscNpmLogin(
@@ -576,6 +658,7 @@ function handleConfig(projectType) {
               legacyPeerFlag,
               package: data.Package,
               nonInteractive: isNonInteractive(),
+              skipAiSetup,
             };
 
             // Install mobiscroll npm package
@@ -583,14 +666,8 @@ function handleConfig(projectType) {
               configObject.mobiscrollVersion = version;
               askStyleSheetType(version, useScss, configObject, (isScssSelected) => {
                 configObject.useScss = isScssSelected;
-                let trialNoted = false;
-                config(configObject, () => {
-                  // last: whether the installed trial will work (some Ionic paths call back more than once)
-                  if (useTrial && !trialNoted) {
-                    trialNoted = true;
-                    utils.printTrialStatus(data);
-                  }
-                });
+                // last: whether the installed trial will work, then the next steps
+                config(configObject, () => finishConfig(configObject, data));
               });
             });
           });
@@ -680,6 +757,7 @@ function handleConfig(projectType) {
             useScss,
             framework,
             mobiscrollVersion,
+            skipAiSetup,
           };
 
           askStyleSheetType(version, useScss, configObject, (isScssSelected) => {
@@ -797,6 +875,7 @@ function handleConfig(projectType) {
                             fs.unlinkSync(path.resolve(packageFolder, 'package.json')); // delete the package.json in dist
                             utils.deleteFolder(mbscFolderLocation); // delete source folder
                             utils.deleteFolder(distFolder); // delete created dist
+                            finishConfig(configObject);
                           });
                         });
                       });
@@ -896,7 +975,8 @@ const configCommand = program
     handleLegacyPeerFlags,
   )
   .option('--password', passwordOptionText, handlePasswordLogin)
-  .option('--no-wait', noWaitOptionText, handleNoWait);
+  .option('--no-wait', noWaitOptionText, handleNoWait)
+  .option('--skip-ai-setup', "Don't add the Mobiscroll MCP server and the AGENTS.md note (the last step of config)", handleSkipAiSetup);
 configCommand.helpInformation = () => help.config(configCommand);
 
 const loginCommand = program
@@ -918,6 +998,14 @@ const logoutCommand = program
   .option('--proxy [proxy]', proxyOptionText, handleProxy)
   .action(handleLogout);
 logoutCommand.helpInformation = () => help.logout(logoutCommand);
+
+const aiSetupCommand = program
+  .command('ai-setup [types]')
+  .description(
+    'Sets up AI coding agents for Mobiscroll UI: adds the Mobiscroll MCP server to the editor configs in the project (Claude Code, Cursor, VS Code) and a note to AGENTS.md. Also the last step of mobiscroll config.',
+  )
+  .action(handleAiSetup);
+aiSetupCommand.helpInformation = () => help.aiSetup(aiSetupCommand);
 
 const startCommand = program
   .command('start [types] [name]')

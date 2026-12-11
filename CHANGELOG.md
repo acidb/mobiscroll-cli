@@ -5,6 +5,24 @@ All notable changes to the Mobiscroll CLI are documented in this file. Full rele
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-11
+
+### Added
+
+- `mobiscroll config react` and `mobiscroll config vue` add the Mobiscroll stylesheet to the app's entry: Vite and Vue CLI (`src/main.*`), Create React App (`src/index.*`), Next.js (`app/layout.*` or `pages/_app.*`) and Nuxt (the `css` array of `nuxt.config.*`). Nothing is changed when the project already imports it (also from another file, such as `App.jsx`). In any other case (SCSS, another setup, several possible entry files) the CLI prints the exact line to add, on every run until it's there. For jQuery and JavaScript it prints the line (an `import`, or a `<link>` without a bundler).
+- `mobiscroll config` ends with a "Next steps" block, the same for everyone: what was done (the package, version, licence or trial, the stylesheet), what's left (only when something is: a stylesheet line, starting or extending the trial), how to use a component, the docs and the examples (https://demo.mobiscroll.com/llms.txt). It replaces the separate docs and demo links. Ionic React and Angular's manual setup now get it too, and with it the trial status, which they skipped before.
+- `mobiscroll ai-setup [type]` sets up AI coding agents for Mobiscroll UI: it adds the Mobiscroll MCP server to the project config of the editors it finds (`.mcp.json` for Claude Code, `.cursor/mcp.json` for Cursor, `.vscode/mcp.json` for VS Code and GitHub Copilot), and a note to `AGENTS.md` (and `CLAUDE.md` if there is one) on where the Mobiscroll docs and the MCP server are. Other settings in these files are kept, and a second run changes nothing. `mobiscroll config` runs it as its last step: it asks first in a terminal, runs right away with `--yes` or without a terminal, and is skipped with the new `--skip-ai-setup` option or in CI.
+- `mobiscroll config` installs nothing from npm in a project that already has Mobiscroll from a download (a `mobiscroll.*.min.js` file, such as `src/lib/mobiscroll/js/mobiscroll.react.min.js`, or the local package an earlier `--no-npm` run made): the npm package would be a second copy. It says what it found, skips the sign-in and the install, still runs the AI setup, and the next steps name the two ways on (remove the downloaded files and run `config` again, or `--no-npm`). The exit code is 0. `--no-npm` itself is unchanged.
+- `mobiscroll config` warns once when the project is below the minimum framework version of the Mobiscroll version it installed: Mobiscroll 6 needs React 17, Angular 9, Vue 3, jQuery 1.7 and TypeScript 4 (when the project uses it); Mobiscroll 5 React 16.2, Angular 4 (TypeScript 2.2), Vue 3, jQuery 1.7. When only Mobiscroll 5 supports the project, the warning names `mobiscroll config <type> --version 5`. The next steps list it under "Left". It doesn't stop the install, and there is no warning above the versions the docs list as tested.
+- Running the CLI with npx, without installing it, is tested and documented: `npx @mobiscroll/cli@latest config <type>`. Under npx, the commands the CLI prints (the Mobiscroll 5 hint, the next steps, the sign-in messages) name `npx @mobiscroll/cli@latest` instead of `mobiscroll`, and the update check never offers `npm install -g`: an older copy from npx's cache says to use `@latest`. `mobiscroll --help` names the npx form.
+- An account without a license or a trial no longer stops halfway: approving the sign-in as yourself also starts the free trial, in a new browser tab (website and registry change, agent_operations/0090), and the CLI then says the trial is starting there instead of "hasn't started a free trial yet". With `--trial`, the sign-in tells the approve page so, and it offers only your own account: a team npm user can't have a trial. A trial installed as a team npm user anyway now says to sign in as yourself (`mobiscroll login`, choose Myself) instead of linking the trial start. The Next steps block's "Left" row follows the same cases.
+
+### Changed
+
+- The README (also on npmjs.com) says near the top why `npm install @mobiscroll/react` fails with a 404: the Mobiscroll UI packages aren't on the public npm registry, and this CLI installs them from Mobiscroll's registry.
+- The CLI docs moved to https://mobiscroll.com/docs/tooling/cli: `mobiscroll --help`, the README and the npm homepage link there (the old address redirects).
+- The sign-in line for AI agents is complete: never approve the sign-in, never ask for the user's password, never run `npm login`. With `--no-wait` it says to run the same command again after the approval; without it, that the command waits and must not be run again.
+
 ## [2.0.1] - 2026-11-24
 
 ### Fixed

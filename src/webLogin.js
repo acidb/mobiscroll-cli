@@ -147,7 +147,14 @@ function printSignIn(signIn, how) {
     lines.push('No browser window? Open the link above' + (device ? ', or ' + device : '.'));
   }
   if (!how.askFirst) {
-    lines.push('AI agents: show this link and code to the user and let them approve. Never approve it yourself.');
+    // The rule for an agent, next to the link (an agent may only read this output). --no-wait stops here, so the agent
+    // runs the command again; otherwise this run waits, and a second run would only start another sign-in.
+    const next = how.noWait
+      ? 'show this link and code to the user, wait until they say they approved, then run the same command again.'
+      : "show this link and code to the user now. This command waits for the approval and then continues: don't run it again.";
+    lines.push(
+      'AI agents: ' + next + " Never approve the sign-in yourself, never ask for the user's password and never run npm login.",
+    );
   }
   console.log(lines.join('\n'));
 }
@@ -172,11 +179,15 @@ function openOnEnter(url, input) {
 /**
  * Signs in through the browser.
  * @param {{ registryUrl: string, proxy: object|undefined, openBrowser: boolean, cliVersion: string, noWait: boolean,
- *   askFirst: boolean, input: object|undefined }} options
+ *   askFirst: boolean, input: object|undefined, trial: boolean|undefined }} options
  * noWait: start the sign-in (or check the pending one) and return { pending: true } instead of waiting for the approval;
  * askFirst: a person in a terminal: print the link and open the browser only when they press Enter (input, default
  * process.stdin). Otherwise (agents, --yes) the browser opens right away, with a text saying a person must approve.
- * @returns {Promise<{ token: string, username: string, tokensUrl: string|undefined } | { pending: true }>}
+ * trial: the command installs the trial (config --trial): the registry marks the sign-in, and the approve page then
+ * offers only the person, since a team npm user can't have a trial.
+ * @returns {Promise<{ token: string, username: string, tokensUrl: string|undefined, trial: string|undefined } | { pending: true }>}
+ * trial: 'starting' when the approval opened the person's trial starter in the browser (an account with no licence
+ * and no trial), so the trial is being started there.
  */
 function webLogin(options) {
   const requestBase = {
@@ -191,7 +202,12 @@ function webLogin(options) {
 
   function result(done, loginUrl) {
     if (done.status === 200 && done.data && done.data.token) {
-      return { token: done.data.token, username: done.data.username || '', tokensUrl: tokensUrlFrom(loginUrl) };
+      return {
+        token: done.data.token,
+        username: done.data.username || '',
+        tokensUrl: tokensUrlFrom(loginUrl),
+        trial: done.data.trial === 'starting' ? 'starting' : undefined,
+      };
     }
     if (done.status === 403) {
       throw new Error('The sign-in was denied on the website.');
@@ -204,7 +220,7 @@ function webLogin(options) {
   // Prints the sign-in; opens the browser now, or on Enter. Returns the function that stops listening for Enter.
   function announce(signIn, resumed) {
     const opening = !!options.openBrowser && !askFirst && !resumed;
-    printSignIn(signIn, { askFirst: askFirst, opening: opening, resumed: resumed });
+    printSignIn(signIn, { askFirst: askFirst, opening: opening, resumed: resumed, noWait: !!options.noWait });
     if (opening) {
       openBrowser(signIn.loginUrl);
     }
@@ -265,7 +281,7 @@ function webLogin(options) {
       Object.assign({}, requestBase, {
         method: 'post',
         url: options.registryUrl + '/-/v1/login',
-        data: { hostname: os.hostname(), machineId: getMachineId() },
+        data: Object.assign({ hostname: os.hostname(), machineId: getMachineId() }, options.trial ? { trial: true } : {}),
       }),
     ).then((resp) => {
       if (resp.status === 429) {

@@ -75,6 +75,9 @@ mobiscroll-cli/
 │   ├── utils.js                # All shared helpers: install commands, API calls, file I/O, auth
 │   ├── configAngular.js        # Angular file modifications (app.module.ts, angular.json, SCSS)
 │   ├── configIonic.js          # Ionic file modifications (index.html, variables.scss, copy scripts)
+│   ├── configStylesheet.js     # React/Vue: adds the stylesheet import to the entry, or prints the line
+│   ├── configAiSetup.js        # The AI setup: the MCP server in the editor configs, the AGENTS.md note
+│   ├── frameworkSupport.js     # Minimum framework versions of Mobiscroll 5 and 6; the warning below them
 │   ├── helperMessages.js       # Printed usage instructions for React/Vue/jQuery/JS
 │   ├── help.js                 # The --help screens (option rows come from the registered options)
 │   ├── webLogin.js             # Browser sign-in (npm's web login protocol on the registry), --no-wait
@@ -93,7 +96,13 @@ mobiscroll-cli/
         ├── test-install-commands.js
         ├── test-version-resolution.js
         ├── test-web-login.js
-        └── test-help.js
+        ├── test-help.js
+        ├── test-stylesheet.js
+        ├── test-next-steps.js
+        ├── test-ai-setup.js
+        ├── test-download.js
+        ├── test-framework-support.js
+        └── test-npx.js
 ```
 
 **One-line role for each key file:**
@@ -104,6 +113,9 @@ mobiscroll-cli/
 | `src/utils.js` | Shared logic only — no framework branching allowed here |
 | `src/configAngular.js` | Everything Angular touches on disk |
 | `src/configIonic.js` | Everything Ionic touches on disk |
+| `src/configStylesheet.js` | The stylesheet of React and Vue projects |
+| `src/frameworkSupport.js` | The minimum framework versions (from the docs' "Supported versions" boxes) and the warning below them |
+| `src/configAiSetup.js` | The AI setup: `.mcp.json` / `.cursor/mcp.json` / `.vscode/mcp.json` and the `AGENTS.md` note |
 | `src/helperMessages.js` | Output strings only, no side effects |
 | `src/webLogin.js` | Browser sign-in (npm web login on the registry), `--no-wait`, machine id |
 | `src/token.js` | Reads the npm token from `.npmrc` / `.yarnrc.yml` (never prints it) |
@@ -161,6 +173,8 @@ This forces `inquirer`'s transitive dependency `external-editor` to use a patche
 
 ## Commands reference
 
+Every command also runs without an install: `npx @mobiscroll/cli@latest <command>`. Under npx, `utils.cliCommand()` makes the commands the CLI prints name that form, and the update check (`checkUpdate`) says to use `@latest` instead of offering `npm install -g`.
+
 ### `mobiscroll config <type>`
 
 Installs and configures Mobiscroll in an existing project.
@@ -179,27 +193,41 @@ Installs and configures Mobiscroll in an existing project.
 | `-g, --global` | Write auth to the user-level `~/.npmrc` instead of the project's `.npmrc`; the project file is not touched |
 | `--password` | Old user name + password (or team secret) prompt instead of the browser sign-in |
 | `--no-wait` | Start the browser sign-in, print the link and code, and exit 0. The next run picks the sign-in up (see Authentication flow) |
+| `--skip-ai-setup` | Leave out the last step, the AI setup (see `mobiscroll ai-setup`) |
 | `-y, --yes` | Program-level: never prompt. Automatic when stdin/stdout is not a TTY (AI agents, scripts) |
 
 **What it does in order:**
 1. Reads the project's `package.json` to detect framework version
+   - Mobiscroll from a download already in the project (`utils.findDownloadedMobiscroll`: a `mobiscroll.*.min.js` file outside `node_modules` and the build folders, or a `file:` @mobiscroll dependency from `--no-npm`): no sign-in, no install; it says what it found, then the AI setup and the next steps (how to switch to npm, or `--no-npm`). Exit code 0. Not checked with `--no-npm`
 2. Verifies Mobiscroll npm credentials, starts the browser sign-in if needed
 3. Asks the registry (`GET /-/mobiscroll/access/<framework>` with the token) to check the license and get the right package name
 4. Builds and runs the `npm install` / `yarn add` / `pnpm add` command
 5. Modifies config files (Angular/Ionic only)
 6. Prints usage instructions
+7. Ends with `finishConfig()`: the trial status, a warning when the framework is below the minimum of the installed Mobiscroll version (`src/frameworkSupport.js`: v6 React 17, Angular 9 with TypeScript 4, Vue 3, jQuery 1.7, TypeScript 4 for React / Vue projects that use it; v5 React 16.2, Angular 4 with TypeScript 2.2, Vue 3, jQuery 1.7; names `--version 5` when v5 still supports the project; not for `--lite` or a download), the AI setup, the next steps
 
 ---
 
 ### `mobiscroll login`
 
-Authenticates with the Mobiscroll npm registry through the browser (see Authentication flow). Saves auth token to `.npmrc` (and `.yarnrc.yml` for Yarn 2+ projects). Use `-g` to write to global config. Flags: `--password`, `--no-wait`, `--proxy`. To sign in as the team npm user, pick it on the approve page. After saving to the project's `.npmrc`, it prints a note that committing the file shares the token. After a `-g` login, it warns when the project's `.npmrc` still has a token (npm uses that one).
+Authenticates with the Mobiscroll npm registry through the browser (see Authentication flow). Saves auth token to `.npmrc` (and `.yarnrc.yml` for Yarn 2+ projects). Use `-g` to write to global config. Flags: `--password`, `--no-wait`, `--proxy`. To sign in as the team npm user, pick it on the approve page. With `config --trial`, the sign-in request carries `trial: true` and the approve page offers only the person (a team npm user can't have a trial). For an account without a licence or a trial, approving as the person also opens the website's trial starter in a new tab; the registry's done answer then carries `trial: 'starting'` (`webLogin` returns it as `result.trial`, and `checkMbscNpmLogin` puts it on the licence check's data as `SignInTrial`). Website, registry and database side: mobiscroll-web `agent_operations/0090_cli-trial-approve.md`. After saving to the project's `.npmrc`, it prints a note that committing the file shares the token. After a `-g` login, it warns when the project's `.npmrc` still has a token (npm uses that one).
 
 ---
 
 ### `mobiscroll logout`
 
 Cancels the token on the registry (`DELETE /-/user/token/<token>`; the registry cancels personal tokens only, and a `${VAR}` reference is never sent), then removes credentials from `.npmrc` and `.yarnrc.yml`.
+
+---
+
+### `mobiscroll ai-setup [type]`
+
+The AI setup (`src/configAiSetup.js`), also the last step of `config` (`configStep()`, called from `finishConfig()` in `mobiscroll.js`, before the next-steps block).
+
+- **The MCP server** (`https://mcp.mobiscroll.com/`), in the project config of each editor found, with the snippets of the docs (`tooling/agents`): Claude Code `.mcp.json` (`mcpServers`, `type: "http"`; found by `.claude`, `CLAUDE.md`, `.mcp.json`, or `CLAUDECODE=1`), Cursor `.cursor/mcp.json` (`mcpServers`, no `type`: Cursor rejects it; found by `.cursor`), VS Code / Copilot `.vscode/mcp.json` (`servers`, not `mcpServers`; found by `.vscode`). The JSON is merged and its indentation kept; an existing `mobiscroll` entry is left alone; a file that isn't plain JSON (VS Code allows comments) isn't touched and the snippet is printed. Never a global or user config.
+- **The note**, between `<!-- mobiscroll:start -->` and `<!-- mobiscroll:end -->`: `AGENTS.md` (created if missing) and `CLAUDE.md` when there is one, unless that only imports `AGENTS.md` (`@AGENTS.md`). A later run updates the note in place.
+- **When `config` runs it:** skipped with `--skip-ai-setup` or when `CI` is set (`skipReason()`); a person in a terminal is asked (default yes); `--yes` or no terminal: it runs. The standalone command never asks. The type is optional (`detectFramework()` reads `package.json`); `ionic` names the framework underneath.
+- With no editor found, only `AGENTS.md` is written: it names the server, so the agent can connect it.
 
 ---
 
@@ -279,9 +307,17 @@ Actions:
 
 Handles old Ionic 2/3 vs. modern Ionic 4+ configurations.
 
-### React / Vue / jQuery / JavaScript
+### React / Vue (`src/configStylesheet.js`)
 
-No file modifications. The config command installs the package and prints copy-paste integration code via `src/helperMessages.js`. Customers add the imports and component usage themselves.
+Only the stylesheet is written; how to use a component, the docs and the examples are in the next-steps block that ends `config`.
+
+- **Already referenced** anywhere in the project (an `import`, `@import` / `@use`, `<link>` or Nuxt's `css` array; `node_modules`, build folders, minified files and `mobiscroll*` folders are skipped): nothing is written. The demo apps import it in `App.jsx` / `App.vue`, which is why the whole project is searched, not only the entry.
+- **Known shape, exactly one entry file:** the import is added after the last top-level import (line endings kept). Next.js: `app/layout.*` or `pages/_app.*` (also under `src/`); Nuxt: the `css` array of `nuxt.config.*`; Create React App: `src/index.*`; Vite and Vue CLI: `src/main.*`.
+- **Anything else** (SCSS, an unknown shape, no or several entry files, a write error): no guessing; the exact line is printed as a warning, on every run until it's there.
+
+### jQuery / JavaScript
+
+No file modifications. The config command installs the package; the next-steps block names the stylesheet line (an `import` for bundlers, a `<link>` without one) unless the project already references it (`configStylesheet.checkStylesheet`).
 
 ---
 
@@ -300,7 +336,11 @@ No file modifications. The config command installs the package and prints copy-p
 
 New tokens carry a random `mbsc_` secret instead of the password (the registry stores only its hash), so they can be listed and cancelled on mobiscroll.com. The registry the CLI talks to is the `mbscNpmUrl` constant at the top of `src/utils.js`; to test against another registry, change it there (it must be `https://npm.mobiscroll.com` in a release).
 
-**Non-interactive mode** (`--yes`, or no TTY): no prompt is shown. The update prompt is skipped with a hint and the stylesheet uses the default. When the licence doesn't cover the framework (or its maintenance has expired), the trial is installed right away with the line "No active licence for @mobiscroll/<framework>: installing the trial. Buy or renew at https://mobiscroll.com/account/licenses"; in a terminal the person is still asked. After a trial install (`config` and `start`), `printTrialStatus` prints what the registry's licence check says about the account's trial (`Trial`: `none` links `https://mobiscroll.com/accounttrialstarter`, `expired` gives support@mobiscroll.com and links contact and pricing, `active` shows `TrialValid`); nothing when the answer has no `Trial` (an older registry or the `api/access` fallback). The project name / overwrite questions stop with exit code 1 and a message naming the argument to add.
+**Non-interactive mode** (`--yes`, or no TTY): no prompt is shown. The update prompt is skipped with a hint and the stylesheet uses the default. When the licence doesn't cover the framework (or its maintenance has expired), the trial is installed right away with the line "No active licence for @mobiscroll/<framework>: installing the trial. Buy or renew at https://mobiscroll.com/account/licenses"; in a terminal the person is still asked. After a trial install (`config` and `start`), `printTrialStatus` prints what the registry's licence check says about the account's trial (a team npm user, `NpmUser`: sign in as yourself with `mobiscroll login`; `SignInTrial` `starting`: the trial starts in the tab the approval opened, unless it already reads active; `Trial`: `none` links `https://mobiscroll.com/accounttrialstarter`, `expired` gives support@mobiscroll.com and links contact and pricing, `active` shows `TrialValid`); nothing when the answer has no `Trial` (an older registry or the `api/access` fallback). The project name / overwrite questions stop with exit code 1 and a message naming the argument to add.
+
+**Who reads the output can't be told.** Non-interactive means `--yes`, or stdin or stdout isn't a terminal (`isNonInteractive()`): most AI agents, but also CI, scripts, a person piping the output, or a person with `--yes`; an agent running in a real terminal looks like a person. So it decides only whether the CLI may ask questions. Text for agents is addressed to them ("AI agents: ...") and harmless to a person; the next-steps block that ends `config` (`helperMessages.nextSteps`, printed by `finishConfig()` in `mobiscroll.js`) is the same for everyone.
+
+**The agent line next to the sign-in link** (`printSignIn` in `src/webLogin.js`, not shown to a person in a terminal): never approve the sign-in, never ask for the user's password, never run `npm login`; with `--no-wait` "run the same command again" after the approval, without it "this command waits ... don't run it again".
 
 **Invariant:** Auth tokens must never appear in log output, error messages, or feedback strings.
 
@@ -336,9 +376,15 @@ node tests/integration/test-install-commands.js
 node tests/integration/test-version-resolution.js
 node tests/integration/test-web-login.js
 node tests/integration/test-help.js
+node tests/integration/test-stylesheet.js
+node tests/integration/test-next-steps.js
+node tests/integration/test-ai-setup.js
+node tests/integration/test-download.js
+node tests/integration/test-framework-support.js
+node tests/integration/test-npx.js
 ```
 
-`test-web-login.js` covers the browser sign-in, `--no-wait`, token reading, logout cancel and the licence check; `test-help.js` checks that every `--help` screen lists every option and the agent example.
+`test-npx.js` checks the CLI run by npx: the npx form (`npx @mobiscroll/cli@latest`) in the commands it prints, and an update check that never installs globally (a copy of the CLI in a `_npx` folder, a fake `npm`); its last test packs the CLI and runs it through the real npx (needs the public registry, skipped without it). `test-framework-support.js` checks the minimum framework versions of Mobiscroll 5 and 6 (each framework at and below its minimum, TypeScript, the `--version 5` hint, Ionic's command, the next-steps row). `test-download.js` checks that a project with Mobiscroll from a download (`mobiscroll.*.min.js`, or a `file:` @mobiscroll dependency) is found, ignoring `node_modules` and build folders, and runs `mobiscroll config` on one: no sign-in, nothing installed, exit 0, the AI setup and the next steps. `test-ai-setup.js` checks the AI setup in temp projects (each editor's file, merging, an existing entry, a file with comments, the note created / updated / skipped) and runs `mobiscroll ai-setup` itself. `test-next-steps.js` checks the block that ends `config` (done, left, use, docs, examples) for each framework and outcome. `test-stylesheet.js` builds small React, Vue, Next.js, Nuxt and plain JavaScript projects in temp folders and checks where the stylesheet goes (or that only the line is printed). `test-web-login.js` covers the browser sign-in, `--no-wait`, token reading, logout cancel and the licence check; `test-help.js` checks that every `--help` screen lists every option and the agent example.
 
 **What is tested:** The `installMobiscroll()` function is called directly with every combination of project type, Mobiscroll version, Angular version, React version, and package manager. The test verifies the generated install command string matches expected output.
 
@@ -346,7 +392,7 @@ node tests/integration/test-help.js
 
 **When to add tests:** Any change to install command logic requires new test cases. The matrix should cover at minimum: npm, yarn, pnpm × affected version range.
 
-**What is not tested:** File modification logic (Angular/Ionic config files), interactive prompts and the `start` command. The registry and API calls are covered with stubs in `test-web-login.js`.
+**What is not tested:** Angular/Ionic file modification logic, interactive prompts and the `start` command. The registry and API calls are covered with stubs in `test-web-login.js`.
 
 ---
 

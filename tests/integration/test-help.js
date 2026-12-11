@@ -16,7 +16,7 @@ function run(args) {
 const screens = {
   '': {
     usage: 'Usage: mobiscroll <command> [options]',
-    has: ['config <type>', 'login', 'logout', 'start <type> <name>', '-g, --global', '-y, --yes', '-v, -V, --version', '-h, --help'],
+    has: ['config <type>', 'login', 'logout', 'ai-setup [type]', 'start <type> <name>', '-g, --global', '-y, --yes', '-v, -V, --version', '-h, --help'],
     agent: 'mobiscroll config react --yes --no-wait',
   },
   config: {
@@ -32,6 +32,7 @@ const screens = {
       '--proxy [proxy]',
       '--password',
       '--no-wait',
+      '--skip-ai-setup',
       '-g, -y',
       'angular, ionic, javascript, jquery, react, vue',
     ],
@@ -43,6 +44,10 @@ const screens = {
     agent: 'mobiscroll login --yes --no-wait',
   },
   logout: { usage: 'Usage: mobiscroll logout [options]', has: ['--proxy [proxy]', '-g '] },
+  'ai-setup': {
+    usage: 'Usage: mobiscroll ai-setup [type] [options]',
+    has: ['.mcp.json', '.cursor/mcp.json', '.vscode/mcp.json', 'AGENTS.md', 'CLAUDE.md', '--skip-ai-setup', 'in CI', 'mobiscroll ai-setup react'],
+  },
   start: {
     usage: 'Usage: mobiscroll start <type> <name> [options]',
     has: ['-t, --trial', '--password', '--proxy [proxy]', '-g, -y', 'react-ts'],
